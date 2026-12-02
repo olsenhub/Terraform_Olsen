@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from datetime import datetime, timedelta
 
@@ -233,13 +234,13 @@ class ServerSideFaceTest(unittest.TestCase):
         self.assertEqual(self.request(image=b64("mette"))["reason"], "no_face_enrolled")
         self.assertEqual(calls, [])
 
-    def test_enroll_requires_exactly_one_face(self):
+    def test_door_cannot_enroll_faces(self):
+        # Ansigter tilmeldes kun via panelet; en doer maa ikke kunne tilfoeje et
         self.repo.face_store[1] = []
-        for names in (" ", "mette,tyv", "korrupt"):
-            self.service.handle_enroll("door-hoveddoer", {"user_id": 1, "image": b64(names)})
+        msg = types.SimpleNamespace(topic="iot/door/door-hoveddoer/enroll",
+                                    payload=json.dumps({"user_id": 1, "image": b64("mette")}).encode())
+        self.service.on_message(None, None, msg)
         self.assertEqual(self.repo.face_store[1], [])
-        self.service.handle_enroll("door-hoveddoer", {"user_id": 1, "image": b64("mette")})
-        self.assertEqual(self.repo.face_store[1], [tuple(fake_embedding("mette"))])
 
 
 # ---------------------------------------------------------------------------
@@ -261,7 +262,6 @@ class FakeRepo:
     def user_by_card(self, card): return self.users.get(card)
     def has_permission(self, uid, dev): return (uid, dev) in self.access
     def faces(self, uid): return self.face_store.get(uid, [])
-    def add_face(self, uid, emb): self.face_store.setdefault(uid, []).append(tuple(emb))
     def register_failed_pin(self, uid, s): pass
     def reset_pin_attempts(self, uid): pass
     def log_attempt(self, *a, **kw): self.log.append((a, kw))
@@ -296,7 +296,7 @@ class MqttRoundTripTest(unittest.TestCase):
         with open(acl, "w") as f:
             f.write("user iot_device\n"
                     "topic write iot/door/+/request\ntopic write iot/door/+/status\n"
-                    "topic write iot/door/+/enroll\ntopic read iot/door/+/response\n"
+                    "topic read iot/door/+/response\n"
                     "topic read iot/door/+/command\n\n"
                     "user access_service\ntopic readwrite iot/door/#\n")
         conf = os.path.join(cls.tmp, "mosquitto.conf")
@@ -344,13 +344,8 @@ class MqttRoundTripTest(unittest.TestCase):
         return r.stdout + r.stderr
 
     def test_demo_flow(self):
-        # 1) Tilmeld receptionistens ansigt via hoveddoeren
-        self.door("--device", "door-hoveddoer", "--enroll", "1", "--image", self.img("mette"))
-        for _ in range(20):
-            if self.repo.face_store[1]:
-                break
-            time.sleep(0.1)
-        self.assertEqual(len(self.repo.face_store[1]), 1)
+        # 1) Receptionistens ansigt er tilmeldt via panelet (upload)
+        self.repo.face_store[1] = [tuple(fake_embedding("mette"))]
 
         # 2) Hoveddoer: godkendt
         out = self.door("--device", "door-hoveddoer", "--card", "04:A3:2F:1B", "--image", self.img("mette"))

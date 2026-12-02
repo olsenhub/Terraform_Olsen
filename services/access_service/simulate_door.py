@@ -16,7 +16,6 @@ Fra en laptop/Pi (TLS paa 8883, kraever mqtt-ca.crt):
 Eksempler:
   --card 04:A3:2F:1B --pin 1234            RFID + PIN
   --card 04:A3:2F:1B --image mette.jpg     RFID + ansigt
-  --enroll 1 --image mette.jpg             tilmeld ansigtet i billedet til bruger 1
   --listen                                 vis kommandoer (fjernaabning) til doeren
 """
 
@@ -49,12 +48,9 @@ def main():
     p.add_argument("--card")
     p.add_argument("--pin")
     p.add_argument("--image", help="JPEG/PNG med ansigtet (som Pi-kameraet ville tage)")
-    p.add_argument("--enroll", type=int, metavar="USER_ID", help="send --image som tilmelding til bruger")
     p.add_argument("--listen", action="store_true", help="lyt efter kommandoer til doeren")
     p.add_argument("--timeout", type=float, default=5)
     a = p.parse_args()
-    if a.enroll is not None and not a.image:
-        p.error("--enroll kraever --image")
 
     base = f"iot/door/{a.device}"
     request_id = uuid.uuid4().hex[:8]
@@ -81,12 +77,7 @@ def main():
         if a.listen:
             c.publish(f"{base}/status", json.dumps({"online": True}), qos=1, retain=True)
 
-        if a.enroll is not None:
-            c.publish(f"{base}/enroll", json.dumps(
-                {"user_id": a.enroll, "image": read_image(a.image)}), qos=1)
-            print(f"Tilmelding sendt: {a.image} -> bruger {a.enroll}")
-            got_reply.set()
-        elif a.card:
+        if a.card:
             req = {"request_id": request_id, "card_uid": a.card}
             if a.image:
                 req.update(method="face_rfid", image=read_image(a.image))

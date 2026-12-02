@@ -61,7 +61,6 @@ locals {
     user ${var.mqtt_username}
     topic write iot/door/+/request
     topic write iot/door/+/status
-    topic write iot/door/+/enroll
     topic read  iot/door/+/response
     topic read  iot/door/+/command
 

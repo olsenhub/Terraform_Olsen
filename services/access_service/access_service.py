@@ -10,8 +10,11 @@ MQTT-emner (<device_id> = doors.device_id, fx door-hoveddoer):
   iot/door/<device_id>/request   Pi -> service   adgangsanmodning
   iot/door/<device_id>/response  service -> Pi   aabn / afvis
   iot/door/<device_id>/status    Pi -> service   heartbeat (retained + LWT)
-  iot/door/<device_id>/command   service -> Pi   fjernaabning / ansigts-tilmelding
-  iot/door/<device_id>/enroll    Pi -> service   ansigtsbillede til en bruger
+  iot/door/<device_id>/command   service -> Pi   fjernaabning
+
+Ansigter tilmeldes KUN ved upload i admin-panelet (lockdin-face-enroll).
+En doer kan ikke tilmelde ansigter: saa kunne enhver med doerenes MQTT-login
+laegge sit eget ansigt paa en vilkaarlig bruger.
 
 Request (JSON):
   {"request_id": "abc", "card_uid": "04:A3:2F:1B",
@@ -284,10 +287,6 @@ class Repository:
         rows = self._query("SELECT embedding FROM user_faces WHERE user_id = %s", (user_id,))
         return [unpack_embedding(r["embedding"]) for r in rows]
 
-    def add_face(self, user_id, embedding):
-        self._execute("INSERT INTO user_faces (user_id, embedding) VALUES (%s, %s)",
-                      (user_id, pack_embedding(embedding)))
-
     def register_failed_pin(self, user_id, settings):
         # Atomisk: taeller op og laaser kontoen ved max forsoeg
         self._execute(
@@ -345,7 +344,7 @@ class AccessService:
             log.error("MQTT-forbindelse afvist (rc=%s)", rc)
             return
         log.info("Forbundet til MQTT-broker")
-        for kind in ("request", "status", "enroll"):
+        for kind in ("request", "status"):
             client.subscribe(f"{TOPIC_PREFIX}/+/{kind}", qos=1)
 
     def on_message(self, client, userdata, msg):
@@ -364,8 +363,6 @@ class AccessService:
                 self.handle_request(device_id, payload)
             elif kind == "status" and payload is not None:
                 self.repo.door_seen(device_id, bool(payload.get("online", True)))
-            elif kind == "enroll" and payload is not None:
-                self.handle_enroll(device_id, payload)
         except Exception:
             # En fejl i en enkelt besked (fx DB nede) maa ikke draebe servicen
             log.exception("Fejl ved behandling af %s", msg.topic)
@@ -429,23 +426,6 @@ class AccessService:
             return {"face_error": NO_FACE_DETECTED}
         return {"embedding": encodings[0]}
 
-    # --- Ansigts-tilmelding: Pi sender et billede efter en enroll_face-kommando ---
-    def handle_enroll(self, device_id, payload):
-        user_id = payload.get("user_id")
-        try:
-            user_id = int(user_id)
-            encodings = self.encoder(decode_image(payload.get("image")))
-        except Exception as e:
-            log.warning("Ugyldig enroll fra %s: %s", device_id, e)
-            return
-        # Tilmelding skal vaere entydig: praecis et ansigt i billedet
-        if len(encodings) != 1:
-            log.warning("Enroll fra %s til bruger %s afvist: %d ansigter i billedet",
-                        device_id, user_id, len(encodings))
-            return
-        self.repo.add_face(user_id, encodings[0])
-        log.info("Ansigt tilmeldt for bruger %s via %s", user_id, device_id)
-
     # --- Kommandoer fra admin-siden (door_commands) ---
     def process_commands(self):
         for cmd in self.repo.pending_commands():
@@ -458,9 +438,9 @@ class AccessService:
                                       True, None, support_operator=cmd["requested_by"],
                                       note=cmd["reason"])
                 log.info("Fjernaabning af %s af %s", cmd["device_id"], cmd["requested_by"])
-            elif cmd["action"] == "enroll_face":
-                self.publish(cmd["device_id"], "command", {
-                    "action": "enroll_face", "user_id": cmd["user_id"]})
+            else:
+                # Fx gamle enroll_face-raekker fra foer tilmelding ved doeren blev fjernet
+                log.warning("Ukendt kommando %s ignoreret", cmd["action"])
 
     def command_loop(self, interval=1.0):
         while not self._stop.wait(interval):
