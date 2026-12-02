@@ -217,16 +217,25 @@ locals {
       ('Hoveddoer',        'Indgang',    'door-hoveddoer',  TRUE),
       ('Reception',        'Stueetage',  'door-reception',  FALSE),
       ('Raadgivning',      'Stueetage',  'door-raadgivning', FALSE),
-      ('Oekonomiafdeling', '1. sal',     'door-oekonomi',   TRUE),
+      ('Oekonomiafdeling', 'Separat bygning', 'door-oekonomi', TRUE),
       ('Serverrum',        'Kaelder',    'door-serverrum',  FALSE);
 
     INSERT IGNORE INTO role_door_access (role_id, door_id)
       SELECT r.id, d.id FROM roles r JOIN doors d ON
            (r.name = 'Receptionist'        AND d.name IN ('Hoveddoer','Reception'))
         OR (r.name = 'Bankraadgiver'       AND d.name IN ('Hoveddoer','Reception','Raadgivning'))
-        OR (r.name = 'Oekonomimedarbejder' AND d.name IN ('Hoveddoer','Reception','Oekonomiafdeling'))
+        OR (r.name = 'Oekonomimedarbejder' AND d.name IN ('Oekonomiafdeling'))
         OR (r.name = 'IT-ansvarlig')
         OR (r.name = 'Gaest'               AND d.name IN ('Hoveddoer'));
+
+    -- PoC: oekonomiafdelingen ligger i en separat bygning, saa
+    -- oekonomimedarbejderen har IKKE adgang til hoveddoeren/receptionen.
+    -- (INSERT IGNORE fjerner ikke raekker fra en tidligere udrulning.)
+    DELETE ra FROM role_door_access ra
+      JOIN roles r ON r.id = ra.role_id
+      JOIN doors d ON d.id = ra.door_id
+     WHERE r.name = 'Oekonomimedarbejder' AND d.name IN ('Hoveddoer','Reception');
+    UPDATE doors SET location = 'Separat bygning' WHERE device_id = 'door-oekonomi';
 
     -- Applikationsbruger til backend/doer-enheder: kun data, ingen DDL
     CREATE USER IF NOT EXISTS '${var.access_db_username}'@'${var.access_db_host}'

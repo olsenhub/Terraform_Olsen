@@ -19,11 +19,12 @@ logning af alle adgangsforsøg (sporbarhed).
 |---|:-:|:-:|:-:|:-:|:-:|
 | Receptionist | ✓ | ✓ | | | |
 | Bankrådgiver | ✓ | ✓ | ✓ | | |
-| Økonomimedarbejder | ✓ | ✓ | | ✓ | |
+| Økonomimedarbejder | | | | ✓ | |
 | IT-ansvarlig | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Gæst/håndværker | midlertidigt kort fra support | | | | |
 
-**Proof of concept:** 2 døre – hoveddør og økonomiafdeling. Demo: receptionisten
+**Proof of concept:** 2 døre – hoveddør og økonomiafdeling (separat bygning, så
+økonomimedarbejderen har kun adgang til økonomi). Demo: receptionisten
 kommer ind ad hoveddøren, men afvises ved økonomiafdelingen.
 
 **Krav:** central rettighedsstyring, skalerbar til flere døre/filialer uden
