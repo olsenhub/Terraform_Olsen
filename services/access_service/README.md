@@ -31,8 +31,9 @@ et kort har adgang til en dør, før kortholderen har bevist sin identitet.
 | `iot/door/<id>/request` | Pi → service | `{"request_id", "card_uid", "method": "face_rfid", "image": "<base64 JPEG>"}` eller `{"…", "method": "rfid_pin", "pin": "1234"}` |
 | `iot/door/<id>/response` | service → Pi | `{"request_id", "granted", "reason", "user", "open_seconds"}` |
 | `iot/door/<id>/status` | Pi → service | `{"online": true}` (retained). Sæt LWT til `{"online": false}`. |
-| `iot/door/<id>/command` | service → Pi | `{"action": "open", "open_seconds": 5}` eller `{"action": "enroll_face", "user_id": 3}` |
-| `iot/door/<id>/enroll` | Pi → service | `{"user_id": 3, "image": "<base64 JPEG>"}` |
+| `iot/door/<id>/command` | service → Pi | `{"action": "open", "open_seconds": 5}` |
+
+Ansigter tilmeldes kun ved upload i admin-panelet. En dør kan ikke tilmelde ansigter.
 
 `<id>` er `doors.device_id`, fx `door-hoveddoer` og `door-oekonomi`.
 
@@ -60,7 +61,7 @@ Efter `MAX_PIN_ATTEMPTS` (3) forkerte forsøg låses kontoen i
 
 - Dørene forbinder kun over TLS (8883). Servicen bruger den lokale listener.
 - Servicen har sin egen MQTT-bruger. ACL'en tillader kun dør-brugeren at
-  **skrive** `request`, `status` og `enroll` og at **læse** `response` og
+  **skrive** `request` og `status` og at **læse** `response` og
   `command`. En dør kan altså ikke selv sende et "åbn"-svar.
 - Hemmeligheder ligger i `/etc/lockdin/access-service.env` (kun root).
   Servicen kører som `DynamicUser` uden skriveadgang til disken.
@@ -86,7 +87,7 @@ sudo systemctl status lockdin-access
 sudo journalctl -u lockdin-access -f        # i et andet vindue
 
 SIM="/opt/lockdin/face-venv/bin/python /opt/lockdin/simulate_door.py --user iot_device --password '<mqtt_password>'"
-$SIM --device door-hoveddoer --enroll <user_id> --image mette1.jpg
+# Forudsætning: brugeren har fået ansigter uploadet i panelet
 $SIM --device door-hoveddoer --card <kort-uid> --image mette2.jpg   # → ÅBN
 $SIM --device door-oekonomi  --card <kort-uid> --image mette2.jpg   # → AFVIST: no_permission
 $SIM --device door-hoveddoer --listen                         # se fjernåbninger

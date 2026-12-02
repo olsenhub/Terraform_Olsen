@@ -123,18 +123,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     flash('success', $res . ' billeder uploadet.', 'Ansigterne findes og gemmes som embeddings om få sekunder. Billederne slettes derefter.');
                 }
                 break;
-            case 'enroll_face':
-                $doorId = (int) ($_POST['door_id'] ?? 0);
-                $door = q('SELECT name FROM doors WHERE id = ? AND is_active', [$doorId])->fetchColumn();
-                if ($door === false) {
-                    flash('danger', 'Ukendt dør.');
-                    break;
-                }
-                q('INSERT INTO door_commands (door_id, action, user_id, requested_by) VALUES (?, ?, ?, ?)',
-                  [$doorId, 'enroll_face', $uid, $admin]);
-                flash('success', 'Tilmelding sendt til ' . $door . '.',
-                      $user['name'] . ' skal stå foran kameraet. Genindlæs siden bagefter.');
-                break;
         }
         redirect('profil.php?id=' . $uid);
     }
@@ -143,7 +131,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $faces = $user ? q('SELECT COUNT(*) AS n, MAX(created_at) AS last FROM user_faces WHERE user_id = ?', [$user['id']])->fetch() : null;
 $faceImages = $user ? q('SELECT status, created_at FROM face_images WHERE user_id = ? ORDER BY id DESC LIMIT ' . MAX_FACE_IMAGES, [$user['id']])->fetchAll() : [];
 $facePending = count(array_filter($faceImages, fn ($i) => $i['status'] === 'pending'));
-$doors = q('SELECT id, name, device_id FROM doors WHERE is_active ORDER BY id')->fetchAll();
 $doorAccess = q('SELECT r.id AS role_id, GROUP_CONCAT(d.name ORDER BY d.id SEPARATOR ", ") AS doors
                  FROM roles r LEFT JOIN role_door_access a ON a.role_id = r.id
                  LEFT JOIN doors d ON d.id = a.door_id GROUP BY r.id')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -243,12 +230,6 @@ page_header($user ? $user['name'] : 'Ny profil', 'Profiler');
     <?php endforeach; ?>
     </tbody></table>
     <?php endif; ?>
-    <form method="post" style="margin-top:14px"><?= csrf_field() ?><input type="hidden" name="action" value="enroll_face">
-      <div class="li-form-group"><label for="d">Tilmeld via dør</label>
-        <select id="d" name="door_id" class="li-select"><?php foreach ($doors as $d): ?><option value="<?= $d['id'] ?>"><?= h($d['name']) ?> (<?= h($d['device_id']) ?>)</option><?php endforeach; ?></select>
-        <span class="li-help">Alternativ: personen stiller sig foran kameraet. Der gemmes kun embeddings, aldrig billeder.</span></div>
-      <button class="li-btn"><?= $faces['n'] ? 'Tilføj ansigt' : 'Tilmeld ansigt' ?></button>
-    </form>
     <?php if ($faces['n']): ?>
     <form method="post" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="action" value="delete_faces">
       <button class="li-btn li-btn-sm li-btn-danger" data-confirm="Slet alle ansigtsdata for <?= h($user['name']) ?>?">Slet ansigtsdata</button></form>
