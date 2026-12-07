@@ -45,7 +45,8 @@
     var btn = form.querySelector('[data-snapshot-take]');
     var live = form.querySelector('[data-snapshot-live]');
     var LIVE_MS = 2 * 60 * 1000, WAIT_MS = 12000;
-    var busy = false, liveUntil = 0;
+    var busy = false, liveUntil = 0, liveErrors = 0;
+    live.checked = false;   // browseren husker fluebenet ved genindlaesning - Live koerer ikke dér
     var json = { headers: { Accept: 'application/json' }, credentials: 'same-origin' };
 
     function say(text) {
@@ -53,13 +54,23 @@
       msg.hidden = !text;
       msg.classList.toggle('li-cam-overlay', !img.hidden);
     }
+    function setLive(on) {
+      live.checked = on;
+      time.classList.toggle('li-cam-is-live', on);
+    }
     function done(error) {
       busy = false;
       btn.disabled = false;
-      if (error) { say(error); live.checked = false; return; }
+      if (error) {
+        say(error);
+        // Live taaler enkelte fejl (fx "kameraet er optaget" under et kortforsoeg)
+        if (!live.checked || ++liveErrors >= 3) { setLive(false); return; }
+      } else {
+        liveErrors = 0;
+      }
       if (!live.checked) return;
       if (Date.now() < liveUntil) setTimeout(take, 1000);   // doeren tager hoejst 1 pr. sek.
-      else { live.checked = false; say('Live stoppet efter 2 min.'); }
+      else { setLive(false); say('Live stoppet efter 2 min.'); }
     }
     function poll(id, deadline) {
       fetch('snapshot.php?id=' + id, json).then(function (r) { return r.json(); }).then(function (d) {
@@ -69,6 +80,10 @@
             img.src = next.src;
             img.hidden = false;
             time.textContent = d.taken_at || '';
+            // Blink klokkeslaettet, saa et nyt billede kan ses, selv om motivet er ens
+            time.classList.remove('li-cam-flash');
+            void time.offsetWidth;
+            time.classList.add('li-cam-flash');
             say('');
             done();
           };
@@ -93,7 +108,8 @@
     }
     form.addEventListener('submit', function (ev) { ev.preventDefault(); take(); });
     live.addEventListener('change', function () {
-      if (live.checked) { liveUntil = Date.now() + LIVE_MS; take(); }
+      setLive(live.checked);
+      if (live.checked) { liveUntil = Date.now() + LIVE_MS; liveErrors = 0; take(); }
     });
     if (cam.dataset.pending) {   // efter POST uden JS-fetch (fx genindlaest side)
       busy = true;

@@ -102,7 +102,7 @@ page_header('Support', 'Support');
   <form class="li-cam-actions" method="post" action="snapshot.php" data-snapshot-form><?= csrf_field() ?>
     <input type="hidden" name="door_id" value="<?= (int) $selected['id'] ?>">
     <button class="li-btn li-btn-primary" data-snapshot-take>Tag billede</button>
-    <label class="li-cam-live"><input type="checkbox" data-snapshot-live> Live (i 2 min)</label>
+    <label class="li-cam-live"><input type="checkbox" autocomplete="off" data-snapshot-live> Live (nyt billede hvert 2. sek., stopper efter 2 min)</label>
   </form>
   <span class="li-help">Hvert billede logges med dit brugernavn og slettes efter 10 min. Døren viser "SUPPORT" på skærmen.</span>
   <?php endif; ?>

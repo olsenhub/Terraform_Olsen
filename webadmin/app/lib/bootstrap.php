@@ -245,8 +245,9 @@ function page_header(string $title, ?string $active = null): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title) ?> – LockdIn</title>
-<link rel="stylesheet" href="assets/lockdin.css">
-<script src="assets/app.js"></script>
+<?php $v = static fn(string $f): string => $f . '?v=' . @filemtime(__DIR__ . '/../public/' . $f); // ny version -> browseren henter igen ?>
+<link rel="stylesheet" href="<?= $v('assets/lockdin.css') ?>">
+<script src="<?= $v('assets/app.js') ?>"></script>
 </head>
 <body>
 <?php if ($admin !== null): ?>
