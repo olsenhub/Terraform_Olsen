@@ -63,6 +63,11 @@ $recent = q("SELECT l.*, d.name AS door, u.name AS user_name FROM access_log l
              WHERE l.method = 'support' ORDER BY l.id DESC LIMIT 8")->fetchAll();
 $selected = null;
 foreach ($doors as $d) if ((int) $d['id'] === $open['door_id']) $selected = $d;
+// Seneste kamerabillede fra doeren (servicen sletter dem efter 10 min)
+$lastSnap = $selected ? q('SELECT command_id, COALESCE(taken_at, received_at) AS ts FROM door_snapshots
+                           WHERE door_id = ? AND image IS NOT NULL ORDER BY id DESC LIMIT 1',
+                          [$selected['id']])->fetch() : false;
+$pendingSnap = (int) ($_GET['snap'] ?? 0);
 
 function field_error(array $errors, string $k): string
 {
@@ -86,7 +91,22 @@ page_header('Support', 'Support');
 <div>
  <div class="li-panel"><div class="li-panel-heading"><h3 class="li-panel-title">Kamera: <?= h($selected['name'] ?? '–') ?></h3>
    <div class="li-actions"><?= $selected && $selected['is_online'] ? '<span class="li-dot li-dot-online"></span>Online' : '<span class="li-dot li-dot-offline"></span>Offline' ?></div></div>
- <div class="li-panel-body"><div class="li-cam"><span class="rec"><?= h($selected['device_id'] ?? '') ?></span>Live-kamera kommer med Pi-integrationen</div></div></div>
+ <div class="li-panel-body">
+  <div class="li-cam" data-snapshot data-pending="<?= $pendingSnap ?: '' ?>">
+    <span class="rec"><?= h($selected['device_id'] ?? '') ?></span>
+    <span class="li-cam-time" data-snapshot-time><?= $lastSnap ? fmt_time($lastSnap['ts'], 'H:i:s') : '' ?></span>
+    <img data-snapshot-img alt="Kamerabillede fra døren"<?= $lastSnap ? ' src="snapshot.php?raw=1&amp;id=' . (int) $lastSnap['command_id'] . '"' : ' hidden' ?>>
+    <span class="li-cam-msg<?= $lastSnap ? ' li-cam-overlay' : '' ?>" data-snapshot-status<?= $lastSnap ? ' hidden' : '' ?>>Tryk "Tag billede" for at se, hvem der står ved døren.</span>
+  </div>
+  <?php if ($selected): ?>
+  <form class="li-cam-actions" method="post" action="snapshot.php" data-snapshot-form><?= csrf_field() ?>
+    <input type="hidden" name="door_id" value="<?= (int) $selected['id'] ?>">
+    <button class="li-btn li-btn-primary" data-snapshot-take>Tag billede</button>
+    <label class="li-cam-live"><input type="checkbox" data-snapshot-live> Live (i 2 min)</label>
+  </form>
+  <span class="li-help">Hvert billede logges med dit brugernavn og slettes efter 10 min. Døren viser "SUPPORT" på skærmen.</span>
+  <?php endif; ?>
+ </div></div>
 
  <div class="li-panel"><div class="li-panel-heading"><h3 class="li-panel-title">Seneste support-åbninger</h3></div>
  <table class="li-table li-table-striped"><thead><tr><th>Tid</th><th>Dør</th><th>Person</th><th>Åbnet af</th><th>Begrundelse</th></tr></thead><tbody>

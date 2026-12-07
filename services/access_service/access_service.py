@@ -10,7 +10,8 @@ MQTT-emner (<device_id> = doors.device_id, fx door-hoveddoer):
   iot/door/<device_id>/request   Pi -> service   adgangsanmodning
   iot/door/<device_id>/response  service -> Pi   aabn / afvis
   iot/door/<device_id>/status    Pi -> service   heartbeat (retained + LWT)
-  iot/door/<device_id>/command   service -> Pi   fjernaabning
+  iot/door/<device_id>/command   service -> Pi   fjernaabning / snapshot
+  iot/door/<device_id>/snapshot  Pi -> service   kamerabillede til supportsiden
 
 Ansigter tilmeldes KUN ved upload i admin-panelet (lockdin-face-enroll).
 En doer kan ikke tilmelde ansigter: saa kunne enhver med doerenes MQTT-login
@@ -35,6 +36,13 @@ embeddingen og sammenligner med brugerens tilmeldte ansigter.
 Fjernsupport: admin-siden indsaetter en raekke i door_commands. Servicen
 poller tabellen, sender kommandoen til doeren og logger aabningen i
 access_log med method='support'.
+
+Kamera paa supportsiden: admin-siden indsaetter action='snapshot'. Servicen
+sender {"action": "snapshot", "request_id": "<command id>"} til doeren, og
+doeren svarer paa .../snapshot. Billedet gemmes i door_snapshots - men KUN
+hvis det svarer til en kommando, servicen selv har sendt til netop den doer,
+saa en doer ikke kan skubbe vilkaarlige billeder ind i panelet. Billeder
+aeldre end SNAPSHOT_KEEP_MINUTES slettes.
 """
 
 import base64
@@ -58,6 +66,9 @@ EMBEDDING_DIM = 128            # face_recognition / dlib giver 128 floats
 EMBEDDING_FMT = f"<{EMBEDDING_DIM}f"
 MAX_IMAGE_BYTES = 512 * 1024   # et 640x480 JPEG fra Pi-kameraet er ~50-100 KB
 MAX_IMAGE_SIDE = 1600          # stoerre billeder skaleres ned - HOG er langsom paa 12 MP
+SNAPSHOT_KEEP_MINUTES = 10     # kamerabilleder til support slettes derefter
+SNAPSHOT_MAX_AGE_SECONDS = 60  # svar paa en aeldre snapshot-kommando afvises
+SNAPSHOT_ERRORS = {"disabled", "busy", "rate_limited", "no_image", "too_large", "camera_error"}
 
 # Afvisningsaarsager - samme koder som access_log.reason i database.tf
 UNKNOWN_CARD = "unknown_card"
@@ -321,6 +332,23 @@ class Repository:
             " FROM door_commands c JOIN doors d ON d.id = c.door_id"
             " WHERE c.processed_at IS NULL ORDER BY c.id")
 
+    def snapshot_command(self, command_id, device_id, max_age_seconds):
+        """Den snapshot-kommando, et billede fra doeren svarer paa - eller None."""
+        return self._query(
+            "SELECT c.id, c.door_id FROM door_commands c JOIN doors d ON d.id = c.door_id"
+            " WHERE c.id = %s AND d.device_id = %s AND c.action = 'snapshot'"
+            "   AND c.processed_at IS NOT NULL"
+            "   AND c.created_at > NOW() - INTERVAL %s SECOND",
+            (command_id, device_id, max_age_seconds), one=True)
+
+    def save_snapshot(self, command_id, door_id, image, error, taken_at, keep_minutes):
+        # INSERT IGNORE: et andet svar paa samme kommando (QoS 1-dublet) gemmes ikke
+        self._execute(
+            "INSERT IGNORE INTO door_snapshots (command_id, door_id, image, error, taken_at)"
+            " VALUES (%s,%s,%s,%s,%s)", (command_id, door_id, image, error, taken_at))
+        self._execute("DELETE FROM door_snapshots WHERE received_at < NOW() - INTERVAL %s MINUTE",
+                      (keep_minutes,))
+
     def finish_command(self, command_id, result):
         self._execute("UPDATE door_commands SET processed_at = NOW(), result = %s"
                       " WHERE id = %s", (result, command_id))
@@ -344,7 +372,7 @@ class AccessService:
             log.error("MQTT-forbindelse afvist (rc=%s)", rc)
             return
         log.info("Forbundet til MQTT-broker")
-        for kind in ("request", "status"):
+        for kind in ("request", "status", "snapshot"):
             client.subscribe(f"{TOPIC_PREFIX}/+/{kind}", qos=1)
 
     def on_message(self, client, userdata, msg):
@@ -363,6 +391,8 @@ class AccessService:
                 self.handle_request(device_id, payload)
             elif kind == "status" and payload is not None:
                 self.repo.door_seen(device_id, bool(payload.get("online", True)))
+            elif kind == "snapshot" and payload is not None:
+                self.handle_snapshot(device_id, payload)
         except Exception:
             # En fejl i en enkelt besked (fx DB nede) maa ikke draebe servicen
             log.exception("Fejl ved behandling af %s", msg.topic)
@@ -426,6 +456,40 @@ class AccessService:
             return {"face_error": NO_FACE_DETECTED}
         return {"embedding": encodings[0]}
 
+    # --- Kamerabillede til supportsiden ---
+    def handle_snapshot(self, device_id, payload):
+        try:
+            command_id = int(str(payload.get("request_id")))
+        except ValueError:
+            log.warning("Snapshot fra %s uden gyldigt request_id", device_id)
+            return
+        cmd = self.repo.snapshot_command(command_id, device_id, SNAPSHOT_MAX_AGE_SECONDS)
+        if cmd is None:
+            # Ikke bestilt, for gammelt eller fra en anden doer
+            log.warning("Uopfordret snapshot fra %s (kommando %s) ignoreret", device_id, command_id)
+            return
+        image, error = None, None
+        if "image" in payload:
+            try:
+                image = decode_image(payload["image"])
+                if not image.startswith(b"\xff\xd8\xff"):
+                    raise ValueError("ikke et JPEG")
+            except ValueError as e:
+                log.warning("Ugyldigt snapshot fra %s: %s", device_id, e)
+                image, error = None, "bad_image"
+        else:
+            error = payload.get("error") if payload.get("error") in SNAPSHOT_ERRORS else "unknown"
+        taken_at = None
+        try:
+            taken_at = datetime.fromisoformat(str(payload.get("taken_at"))).astimezone().replace(tzinfo=None)
+        except ValueError:
+            pass
+        self.repo.save_snapshot(cmd["id"], cmd["door_id"], image, error, taken_at,
+                                SNAPSHOT_KEEP_MINUTES)
+        self.repo.finish_command(cmd["id"], "ok" if image else f"error:{error}")
+        log.info("Snapshot fra %s (kommando %s): %s", device_id, command_id,
+                 f"{len(image)} bytes" if image else error)
+
     # --- Kommandoer fra admin-siden (door_commands) ---
     def process_commands(self):
         for cmd in self.repo.pending_commands():
@@ -438,6 +502,11 @@ class AccessService:
                                       True, None, support_operator=cmd["requested_by"],
                                       note=cmd["reason"])
                 log.info("Fjernaabning af %s af %s", cmd["device_id"], cmd["requested_by"])
+            elif cmd["action"] == "snapshot":
+                # request_id = kommandoens id: svaret kan kun matches til den
+                self.publish(cmd["device_id"], "command", {
+                    "action": "snapshot", "request_id": str(cmd["id"])})
+                log.info("Snapshot af %s bestilt af %s", cmd["device_id"], cmd["requested_by"])
             else:
                 # Fx gamle enroll_face-raekker fra foer tilmelding ved doeren blev fjernet
                 log.warning("Ukendt kommando %s ignoreret", cmd["action"])

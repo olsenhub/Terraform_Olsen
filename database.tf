@@ -135,10 +135,11 @@ locals {
     --   open:        fjernaabning fra support (logges i access_log som 'support')
     --   enroll_face: doerens kamera tager ansigt til user_id og sender
     --                embeddingen tilbage (.../enroll)
+    --   snapshot:    support beder om et kamerabillede (svar i door_snapshots)
     CREATE TABLE IF NOT EXISTS door_commands (
       id            INT          NOT NULL AUTO_INCREMENT,
       door_id       INT          NOT NULL,
-      action        ENUM('open','enroll_face') NOT NULL,
+      action        ENUM('open','enroll_face','snapshot') NOT NULL,
       user_id       INT          NULL,
       requested_by  VARCHAR(100) NOT NULL,
       reason        VARCHAR(255) NULL,
@@ -151,6 +152,32 @@ locals {
         REFERENCES doors(id) ON DELETE CASCADE,
       CONSTRAINT fk_door_commands_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB;
+
+    -- Ny handling paa en eksisterende tabel -> MODIFY (idempotent)
+    ALTER TABLE door_commands
+      MODIFY action ENUM('open','enroll_face','snapshot') NOT NULL;
+
+    -- Kamerabilleder fra doeren til supportsiden (command 'snapshot').
+    -- Een raekke pr. kommando; image er NULL, hvis doeren svarede med en fejl.
+    -- Servicen sletter billeder aeldre end SNAPSHOT_KEEP_MINUTES (10), saa
+    -- der ikke opbygges et videoarkiv. Hvem der bad om billedet, staar i
+    -- door_commands.requested_by.
+    CREATE TABLE IF NOT EXISTS door_snapshots (
+      id            INT          NOT NULL AUTO_INCREMENT,
+      command_id    INT          NOT NULL,
+      door_id       INT          NOT NULL,
+      image         MEDIUMBLOB   NULL,
+      error         VARCHAR(32)  NULL,
+      taken_at      DATETIME     NULL,
+      received_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_door_snapshots_command (command_id),
+      KEY idx_door_snapshots_received (received_at),
+      CONSTRAINT fk_door_snapshots_command FOREIGN KEY (command_id)
+        REFERENCES door_commands(id) ON DELETE CASCADE,
+      CONSTRAINT fk_door_snapshots_door FOREIGN KEY (door_id)
+        REFERENCES doors(id) ON DELETE CASCADE
     ) ENGINE=InnoDB;
 
     -- Ansigtsbilleder uploadet i admin-panelet (min. 5 ad gangen). Filen

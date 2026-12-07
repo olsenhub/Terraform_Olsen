@@ -60,7 +60,7 @@ acceptabel ydeevne?
 - `access_service.tf`: Python-daemonen `lockdin-access` (ansigtsgenkendelse sker HER:
   Pi Zero sender kun JPEG over MQTT; dlib i venv `/opt/lockdin/face-venv`) (kode i
   `services/access_service/`, tests med `python3 -m unittest`) – MQTT
-  `iot/door/<device_id>/request|response|status|command` ↔ MariaDB. Skriver
+  `iot/door/<device_id>/request|response|status|command|snapshot` ↔ MariaDB. Skriver
   også Mosquitto-ACL'en (overskriver cloud-init's).
 - `face_enroll.tf`: worker'en `lockdin-face-enroll` (kode i
   `services/face_enroll/`) laver ansigtsbilleder, der er uploadet i panelet (min. 5), om til
