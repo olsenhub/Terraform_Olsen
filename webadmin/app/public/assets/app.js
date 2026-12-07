@@ -33,6 +33,75 @@
     if (help) help.textContent = opt && opt.dataset.doors ? 'Adgang: ' + opt.dataset.doors : '';
   });
 
+  // Supportsiden: kamerabillede fra doeren. Uden JS virker knappen stadig
+  // (almindelig POST til snapshot.php); med JS hentes billedet uden genindlaesning.
+  document.addEventListener('DOMContentLoaded', function () {
+    var cam = document.querySelector('[data-snapshot]');
+    var form = document.querySelector('[data-snapshot-form]');
+    if (!cam || !form) return;
+    var img = cam.querySelector('[data-snapshot-img]');
+    var msg = cam.querySelector('[data-snapshot-status]');
+    var time = cam.querySelector('[data-snapshot-time]');
+    var btn = form.querySelector('[data-snapshot-take]');
+    var live = form.querySelector('[data-snapshot-live]');
+    var LIVE_MS = 2 * 60 * 1000, WAIT_MS = 12000;
+    var busy = false, liveUntil = 0;
+    var json = { headers: { Accept: 'application/json' }, credentials: 'same-origin' };
+
+    function say(text) {
+      msg.textContent = text;
+      msg.hidden = !text;
+      msg.classList.toggle('li-cam-overlay', !img.hidden);
+    }
+    function done(error) {
+      busy = false;
+      btn.disabled = false;
+      if (error) { say(error); live.checked = false; return; }
+      if (!live.checked) return;
+      if (Date.now() < liveUntil) setTimeout(take, 1000);   // doeren tager hoejst 1 pr. sek.
+      else { live.checked = false; say('Live stoppet efter 2 min.'); }
+    }
+    function poll(id, deadline) {
+      fetch('snapshot.php?id=' + id, json).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === 'ok') {
+          var next = new Image();
+          next.onload = function () {
+            img.src = next.src;
+            img.hidden = false;
+            time.textContent = d.taken_at || '';
+            say('');
+            done();
+          };
+          next.onerror = function () { done('Billedet kunne ikke vises.'); };
+          next.src = 'snapshot.php?raw=1&id=' + id;
+        } else if (d.status === 'pending' && Date.now() < deadline) {
+          setTimeout(function () { poll(id, deadline); }, 400);
+        } else {
+          done(d.message || 'Døren svarede ikke – er den offline?');
+        }
+      }).catch(function () { done('Forbindelsen til panelet fejlede – er du stadig logget ind?'); });
+    }
+    function take() {
+      if (busy) return;
+      busy = true;
+      btn.disabled = true;
+      if (img.hidden) say('Henter billede …');
+      fetch(form.action, { method: 'POST', body: new FormData(form), headers: json.headers, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.id) poll(d.id, Date.now() + WAIT_MS); else done(d.message || 'Kunne ikke bestille billede.'); })
+        .catch(function () { done('Kunne ikke bestille billede.'); });
+    }
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); take(); });
+    live.addEventListener('change', function () {
+      if (live.checked) { liveUntil = Date.now() + LIVE_MS; take(); }
+    });
+    if (cam.dataset.pending) {   // efter POST uden JS-fetch (fx genindlaest side)
+      busy = true;
+      btn.disabled = true;
+      poll(cam.dataset.pending, Date.now() + WAIT_MS);
+    }
+  });
+
   // Ansigtsbilleder: mindst/hoejst N filer (serveren tjekker det ogsaa)
   document.addEventListener('change', function (ev) {
     var input = ev.target;

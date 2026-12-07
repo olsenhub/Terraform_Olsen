@@ -101,7 +101,14 @@ code, .li-mono { font-family: var(--font-mono); font-size: 13px; }
 .li-dl dt { color: var(--ink-muted); }
 .li-dl dd { margin: 0; }
 .li-cam { aspect-ratio: 4/3; background: #0b0f14; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: #8a96a3; font-size: 13px; position: relative; }
-.li-cam .rec { position: absolute; top: 8px; left: 10px; font: 600 11px var(--font-mono); color: #ff9a6b; }
+.li-cam .rec { position: absolute; top: 8px; left: 10px; font: 600 11px var(--font-mono); color: #ff9a6b; z-index: 1; }
+/* Kamerabillede fra doeren (snapshot.php) */
+.li-cam img { width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius-md); }
+.li-cam .li-cam-time { position: absolute; top: 8px; right: 10px; font: 600 11px var(--font-mono); color: #8a96a3; z-index: 1; }
+.li-cam .li-cam-msg { padding: 0 var(--space-4); text-align: center; }
+.li-cam .li-cam-overlay { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 6px; background: rgba(11, 15, 20, .75); color: #fff; border-radius: var(--radius-md); }
+.li-cam-actions { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-4) 0 var(--space-2); }
+.li-cam-live { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; }
 .li-login { max-width: 380px; margin: 80px auto 0; }
 .li-login-head { background: var(--navy); padding: var(--space-6) 0; text-align: center; border-radius: var(--radius-md) var(--radius-md) 0 0; }
 .li-check-cell { text-align: center; }

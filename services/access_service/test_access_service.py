@@ -243,6 +243,59 @@ class ServerSideFaceTest(unittest.TestCase):
         self.assertEqual(self.repo.face_store[1], [])
 
 
+JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
+
+
+class SnapshotTest(unittest.TestCase):
+    """Kamerabillede til supportsiden: kommando ud, billede ind i door_snapshots."""
+
+    def setUp(self):
+        self.repo = FakeRepo()
+        self.client = FakeClient()
+        self.service = svc.AccessService(self.repo, self.client, SETTINGS, encoder=fake_encoder)
+        self.repo.commands.append(dict(id=42, action="snapshot", user_id=None, requested_by="it-admin",
+                                       reason="Kamerabillede", door_id=1, device_id="door-hoveddoer"))
+        self.service.process_commands()
+
+    def reply(self, device="door-hoveddoer", **payload):
+        msg = types.SimpleNamespace(topic=f"iot/door/{device}/snapshot",
+                                    payload=json.dumps(payload).encode())
+        self.service.on_message(None, None, msg)
+
+    def test_command_sent_with_command_id(self):
+        self.assertEqual(self.client.sent, [("iot/door/door-hoveddoer/command",
+                                             {"action": "snapshot", "request_id": "42"})])
+        self.assertEqual(self.repo.log, [])   # et billede er ikke et adgangsforsoeg
+
+    def test_image_is_stored(self):
+        self.reply(request_id="42", image=base64.b64encode(JPEG).decode(),
+                   taken_at="2026-12-07T09:15:00+00:00")
+        snap = self.repo.snapshots[42]
+        self.assertEqual((snap["door_id"], snap["image"], snap["error"]), (1, JPEG, None))
+        self.assertIsNotNone(snap["taken_at"])
+        self.assertEqual(self.repo.results[42], "ok")
+
+    def test_door_error_is_stored(self):
+        self.reply(request_id="42", error="rate_limited")
+        self.assertEqual(self.repo.snapshots[42]["error"], "rate_limited")
+        self.assertEqual(self.repo.results[42], "error:rate_limited")
+        self.reply(request_id="42", error="<script>")
+        self.assertEqual(self.repo.snapshots[42]["error"], "rate_limited")   # foerste svar vinder
+
+    def test_only_requested_snapshots_are_stored(self):
+        img = base64.b64encode(JPEG).decode()
+        self.reply(request_id="99", image=img)                          # ikke bestilt
+        self.reply(device="door-oekonomi", request_id="42", image=img)  # anden doer
+        self.reply(request_id="abc", image=img)
+        self.reply(image=img)
+        self.assertEqual(self.repo.snapshots, {})
+
+    def test_non_jpeg_is_rejected(self):
+        self.reply(request_id="42", image=base64.b64encode(b"<svg onload=alert(1)>").decode())
+        self.assertEqual(self.repo.snapshots[42]["image"], None)
+        self.assertEqual(self.repo.snapshots[42]["error"], "bad_image")
+
+
 # ---------------------------------------------------------------------------
 # MQTT-rundtur: rigtig broker + service + simulator, falsk database
 # ---------------------------------------------------------------------------
@@ -257,6 +310,9 @@ class FakeRepo:
         self.log = []
         self.commands = []
         self.seen = {}
+        self.sent_commands = {}   # id -> (door_id, device_id, action) for sendte kommandoer
+        self.snapshots = {}
+        self.results = {}
 
     def door(self, device_id): return self.doors.get(device_id)
     def user_by_card(self, card): return self.users.get(card)
@@ -268,8 +324,15 @@ class FakeRepo:
     def door_seen(self, dev, online): self.seen[dev] = online
     def pending_commands(self):
         cmds, self.commands = self.commands, []
+        for c in cmds:
+            self.sent_commands[c["id"]] = (c["door_id"], c["device_id"], c["action"])
         return cmds
-    def finish_command(self, cid, result): pass
+    def finish_command(self, cid, result): self.results[cid] = result
+    def snapshot_command(self, cid, device_id, max_age):
+        door_id, dev, action = self.sent_commands.get(cid, (None, None, None))
+        return dict(id=cid, door_id=door_id) if dev == device_id and action == "snapshot" else None
+    def save_snapshot(self, cid, door_id, image, error, taken_at, keep):
+        self.snapshots.setdefault(cid, dict(door_id=door_id, image=image, error=error, taken_at=taken_at))
 
 
 def free_port():
@@ -297,7 +360,8 @@ class MqttRoundTripTest(unittest.TestCase):
             f.write("user iot_device\n"
                     "topic write iot/door/+/request\ntopic write iot/door/+/status\n"
                     "topic read iot/door/+/response\n"
-                    "topic read iot/door/+/command\n\n"
+                    "topic read iot/door/+/command\n"
+                    "topic write iot/door/+/snapshot\n\n"
                     "user access_service\ntopic readwrite iot/door/#\n")
         conf = os.path.join(cls.tmp, "mosquitto.conf")
         with open(conf, "w") as f:

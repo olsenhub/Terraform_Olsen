@@ -31,7 +31,8 @@ et kort har adgang til en dør, før kortholderen har bevist sin identitet.
 | `iot/door/<id>/request` | Pi → service | `{"request_id", "card_uid", "method": "face_rfid", "image": "<base64 JPEG>"}` eller `{"…", "method": "rfid_pin", "pin": "1234"}` |
 | `iot/door/<id>/response` | service → Pi | `{"request_id", "granted", "reason", "user", "open_seconds"}` |
 | `iot/door/<id>/status` | Pi → service | `{"online": true}` (retained). Sæt LWT til `{"online": false}`. |
-| `iot/door/<id>/command` | service → Pi | `{"action": "open", "open_seconds": 5}` |
+| `iot/door/<id>/command` | service → Pi | `{"action": "open", "open_seconds": 5}` eller `{"action": "snapshot", "request_id": "<door_commands.id>"}` |
+| `iot/door/<id>/snapshot` | Pi → service | `{"request_id", "taken_at", "image": "<base64 JPEG>"}` eller `{"request_id", "error"}` |
 
 Ansigter tilmeldes kun ved upload i admin-panelet. En dør kan ikke tilmelde ansigter.
 
@@ -57,11 +58,20 @@ første billede efter start ~0,8 s, fordi dlib-modellerne indlæses.
 Efter `MAX_PIN_ATTEMPTS` (3) forkerte forsøg låses kontoen i
 `LOCKOUT_MINUTES` (5).
 
+## Kamerabillede til supportsiden
+
+Supportsiden (`snapshot.php`) indsætter `door_commands` med `action = 'snapshot'`.
+Servicen sender kommandoen med kommandoens id som `request_id`, og døren svarer på
+`.../snapshot`. Billedet gemmes i `door_snapshots`, men kun hvis det svarer til en
+snapshot-kommando til netop den dør, der er højst 60 s gammel. Kun JPEG accepteres.
+Billeder ældre end 10 min slettes, og der laves ingen post i `access_log`, fordi det
+ikke er et adgangsforsøg. Hvem der bad om billedet, står i `door_commands.requested_by`.
+
 ## Sikkerhed
 
 - Dørene forbinder kun over TLS (8883). Servicen bruger den lokale listener.
 - Servicen har sin egen MQTT-bruger. ACL'en tillader kun dør-brugeren at
-  **skrive** `request` og `status` og at **læse** `response` og
+  **skrive** `request`, `status` og `snapshot` og at **læse** `response` og
   `command`. En dør kan altså ikke selv sende et "åbn"-svar.
 - Hemmeligheder ligger i `/etc/lockdin/access-service.env` (kun root).
   Servicen kører som `DynamicUser` uden skriveadgang til disken.

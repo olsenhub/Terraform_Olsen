@@ -16,7 +16,9 @@
 #
 # MQTT-sikkerhed: servicen faar sin egen MQTT-bruger, og ACL'en strammes, saa
 # doer-brugeren kun maa SENDE anmodninger/status og kun LAESE svar/kommandoer.
-# En doer kan dermed ikke selv publicere et "aabn"-svar.
+# En doer kan dermed ikke selv publicere et "aabn"-svar. .../snapshot (kamera-
+# billede til support) maa doeren skrive; servicen gemmer kun billeder, den
+# selv har bedt om (door_commands).
 # ---------------------------------------------------------------------------
 
 locals {
@@ -63,6 +65,7 @@ locals {
     topic write iot/door/+/status
     topic read  iot/door/+/response
     topic read  iot/door/+/command
+    topic write iot/door/+/snapshot
 
     user access_service
     topic readwrite iot/door/#

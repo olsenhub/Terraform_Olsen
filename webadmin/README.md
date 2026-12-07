@@ -20,7 +20,8 @@ skrevet i PHP uden framework, med design fra LockdIn-design-systemet
 | `profil.php` | Opret og redigér: navn, rolle, kort-UID, PIN, gyldighed, fravalg af ansigt. Spær kort, lås op, deaktivér, slet ansigt. Upload af ansigtsbilleder (mindst 5) eller tilmelding via dørens kamera. |
 | `doere.php` | Døre med online-status (heartbeat), adgang pr. rolle, tilføj dør, tag ud af drift |
 | `adgangslog.php` | Alle adgangsforsøg med filtre, sideskift og CSV-eksport |
-| `support.php` | Fjernåbning med begrundelse og udstedelse af midlertidigt kort (Gæst, kort + PIN) |
+| `support.php` | Kamerabillede fra døren ("Tag billede" / "Live" i 2 min), fjernåbning med begrundelse og udstedelse af midlertidigt kort (Gæst, kort + PIN) |
+| `snapshot.php` | Bestiller et kamerabillede (`door_commands`), giver status som JSON og serverer JPEG'et fra `door_snapshots` |
 
 Panelet taler ikke selv med dørene. Det skriver i databasen, og
 [adgangs-servicen](../services/access_service/README.md) gør resten:
@@ -54,7 +55,7 @@ Panelet taler ikke selv med dørene. Det skriver i databasen, og
 **Kendte begrænsninger:**
 - Der er kun én admin-rolle, og der er ingen side til at oprette flere
   admins. Den første konto kommer fra `terraform.tfvars`.
-- Live-kamera på supportsiden kommer med Pi-integrationen.
+- Kameraet på supportsiden er stillbilleder (ca. 1 pr. 2 s i "Live"), ikke video.
 - Panelet bruger samme DB-bruger som adgangs-servicen (`access_app`).
 
 ## Lokal udvikling
