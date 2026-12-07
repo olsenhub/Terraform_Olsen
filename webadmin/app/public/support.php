@@ -4,7 +4,7 @@ $admin = require_login();
 
 $doors = q('SELECT id, name, device_id, is_online FROM doors WHERE is_active ORDER BY id')->fetchAll();
 $users = q('SELECT id, name FROM users WHERE is_active ORDER BY name')->fetchAll();
-$guestRole = q("SELECT id FROM roles WHERE name = 'Gaest'")->fetchColumn();
+$guestRole = q("SELECT id FROM roles WHERE name = 'Gæst'")->fetchColumn();
 
 $errors = [];
 $open = ['door_id' => (int) ($_GET['door'] ?? ($doors[0]['id'] ?? 0)), 'user_id' => 0, 'reason' => ''];
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pin = trim((string) ($_POST['pin'] ?? ''));
         if (!preg_match('/^\d{4,6}$/', $pin)) $errors['pin'] = 'PIN skal være 4–6 cifre.';
         if (!isset($hourChoices[$temp['hours']])) $errors['hours'] = 'Vælg en gyldighed.';
-        if ($guestRole === false) $errors['name'] = 'Rollen "Gaest" findes ikke i databasen.';
+        if ($guestRole === false) $errors['name'] = 'Rollen "Gæst" findes ikke i databasen.';
         if (!$errors) {
             try {
                 // Gaester har intet ansigt tilmeldt -> kort + PIN

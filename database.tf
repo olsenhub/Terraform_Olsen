@@ -236,24 +236,35 @@ locals {
 
     -- Startdata: roller, doere og rolle->doer-matrix fra casen.
     -- Kun hoveddoer og oekonomiafdeling er med i proof of concept (aktive).
+    -- Navnene vises i panelet og staves med æ, ø og å (utf8mb4).
+    -- Tidligere udrulninger brugte oe/ae/aa: omdoeb dem foerst, saa INSERT
+    -- IGNORE nedenfor ikke laver dubletter. Doere findes via device_id.
+    UPDATE roles SET name = 'Bankrådgiver'        WHERE name = 'Bankraadgiver';
+    UPDATE roles SET name = 'Økonomimedarbejder'  WHERE name = 'Oekonomimedarbejder';
+    UPDATE roles SET name = 'Gæst'                WHERE name = 'Gaest';
+    UPDATE doors SET name = 'Hoveddør'            WHERE device_id = 'door-hoveddoer';
+    UPDATE doors SET name = 'Rådgivning'          WHERE device_id = 'door-raadgivning';
+    UPDATE doors SET name = 'Økonomiafdeling'     WHERE device_id = 'door-oekonomi';
+    UPDATE doors SET location = 'Kælder'          WHERE device_id = 'door-serverrum' AND location = 'Kaelder';
+
     INSERT IGNORE INTO roles (name) VALUES
-      ('Receptionist'), ('Bankraadgiver'), ('Oekonomimedarbejder'),
-      ('IT-ansvarlig'), ('Gaest');
+      ('Receptionist'), ('Bankrådgiver'), ('Økonomimedarbejder'),
+      ('IT-ansvarlig'), ('Gæst');
 
     INSERT IGNORE INTO doors (name, location, device_id, is_active) VALUES
-      ('Hoveddoer',        'Indgang',    'door-hoveddoer',  TRUE),
-      ('Reception',        'Stueetage',  'door-reception',  FALSE),
-      ('Raadgivning',      'Stueetage',  'door-raadgivning', FALSE),
-      ('Oekonomiafdeling', 'Separat bygning', 'door-oekonomi', TRUE),
-      ('Serverrum',        'Kaelder',    'door-serverrum',  FALSE);
+      ('Hoveddør',        'Indgang',    'door-hoveddoer',  TRUE),
+      ('Reception',       'Stueetage',  'door-reception',  FALSE),
+      ('Rådgivning',      'Stueetage',  'door-raadgivning', FALSE),
+      ('Økonomiafdeling', 'Separat bygning', 'door-oekonomi', TRUE),
+      ('Serverrum',       'Kælder',     'door-serverrum',  FALSE);
 
     INSERT IGNORE INTO role_door_access (role_id, door_id)
       SELECT r.id, d.id FROM roles r JOIN doors d ON
-           (r.name = 'Receptionist'        AND d.name IN ('Hoveddoer','Reception'))
-        OR (r.name = 'Bankraadgiver'       AND d.name IN ('Hoveddoer','Reception','Raadgivning'))
-        OR (r.name = 'Oekonomimedarbejder' AND d.name IN ('Oekonomiafdeling'))
+           (r.name = 'Receptionist'       AND d.name IN ('Hoveddør','Reception'))
+        OR (r.name = 'Bankrådgiver'       AND d.name IN ('Hoveddør','Reception','Rådgivning'))
+        OR (r.name = 'Økonomimedarbejder' AND d.name IN ('Økonomiafdeling'))
         OR (r.name = 'IT-ansvarlig')
-        OR (r.name = 'Gaest'               AND d.name IN ('Hoveddoer'));
+        OR (r.name = 'Gæst'               AND d.name IN ('Hoveddør'));
 
     -- PoC: oekonomiafdelingen ligger i en separat bygning, saa
     -- oekonomimedarbejderen har IKKE adgang til hoveddoeren/receptionen.
@@ -261,7 +272,7 @@ locals {
     DELETE ra FROM role_door_access ra
       JOIN roles r ON r.id = ra.role_id
       JOIN doors d ON d.id = ra.door_id
-     WHERE r.name = 'Oekonomimedarbejder' AND d.name IN ('Hoveddoer','Reception');
+     WHERE r.name = 'Økonomimedarbejder' AND d.name IN ('Hoveddør','Reception');
     UPDATE doors SET location = 'Separat bygning' WHERE device_id = 'door-oekonomi';
 
     -- Applikationsbruger til backend/doer-enheder: kun data, ingen DDL
@@ -321,7 +332,7 @@ resource "terraform_data" "access_db_schema" {
       "chmod 600 /tmp/access_db_schema.sql",
       # Paa en helt ny VM skal cloud-init (LAMP-installationen) vaere faerdig foerst
       "sudo cloud-init status --wait > /dev/null || true", # exit 2 = kun advarsler
-      "MYSQL_PWD='${var.db_root_password}' mysql --user=root < /tmp/access_db_schema.sql; rc=$?; rm -f /tmp/access_db_schema.sql; exit $rc",
+      "MYSQL_PWD='${var.db_root_password}' mysql --user=root --default-character-set=utf8mb4 < /tmp/access_db_schema.sql; rc=$?; rm -f /tmp/access_db_schema.sql; exit $rc",
     ]
   }
 }
