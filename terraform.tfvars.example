@@ -32,7 +32,7 @@ dashboard_db_password = ""
 dashboard_db_host     = "localhost"
 
 # GeoIP-kort over adgangsforsøg (SSH + Suricata) - kræver en gratis
-# MaxMind-konto, se README.md
+# MaxMind-konto (maxmind.com)
 maxmind_account_id  = ""
 maxmind_license_key = ""
 geoip_db_password   = ""

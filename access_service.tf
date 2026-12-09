@@ -9,7 +9,7 @@
 # dlib installeres som færdigbygget wheel (dlib-bin) i et venv, så VM'en
 # ikke skal kompilere dlib (tager ~15 min og >2 GB RAM). Venv'et bruges også
 # af face-enroll-workeren (face_enroll.tf).
-# Koden ligger i services/access_service/ - se README.md der.
+# Koden ligger i services/access_service/.
 #
 # Installeres over SSH (ikke cloud-init), så VM'en ikke genskabes. Køres igen
 # hvis Python-koden, scriptet eller VM'en ændres.

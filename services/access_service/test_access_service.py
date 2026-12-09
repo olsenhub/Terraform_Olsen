@@ -6,7 +6,7 @@ Tests af adgangs-servicen.
 
 Beslutningslogikken testes uden noget installeret. MQTT-rundturen kræver
 paho-mqtt + en lokal `mosquitto` og springes ellers over. SQL'en mod MariaDB
-testes ikke her - den køres på VM'en (se README.md).
+testes ikke her - den køres på VM'en.
 """
 
 import base64

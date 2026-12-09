@@ -2,7 +2,7 @@
 # LockdIn admin-panel (PHP på Apache, HTTPS på port 8443)
 #
 # Her administrerer kundens IT-team profiler, døre, adgangslog og
-# fjernsupport. Koden ligger i webadmin/app/ - se webadmin/README.md.
+# fjernsupport. Koden ligger i webadmin/app/.
 #
 # Sikkerhed i lag:
 #   1. NSG (main.tf, Allow-WebAdmin): 8443 kun fra customer_admin_ips +
