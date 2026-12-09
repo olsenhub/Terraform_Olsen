@@ -19,7 +19,7 @@ if ($id && !$user) {
 }
 
 $errors = [];
-// Formularens vaerdier: fra POST ved fejl, ellers fra databasen
+// Formularens værdier: fra POST ved fejl, ellers fra databasen
 $form = [
     'name' => $user['name'] ?? '',
     'role_id' => (int) ($user['role_id'] ?? 0),
@@ -70,14 +70,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $id = (int) db()->lastInsertId();
                 }
                 if ($pin !== '') {
-                    // Samme bcrypt som adgangs-servicen tjekker. Ny PIN laaser op.
+                    // Samme bcrypt som adgangs-servicen tjekker. Ny PIN låser op.
                     q('UPDATE users SET pin_hash = ?, failed_pin_attempts = 0, locked_until = NULL
                        WHERE id = ?', [password_hash($pin, PASSWORD_BCRYPT), $id]);
                 }
                 flash('success', 'Gemt.', 'Profilen for ' . $form['name'] . ' er ' . ($user ? 'opdateret.' : 'oprettet.'));
                 redirect('profil.php?id=' . $id);
             } catch (PDOException $e) {
-                if (($e->errorInfo[1] ?? 0) !== 1062) throw $e;   // 1062 = dubleret noegle
+                if (($e->errorInfo[1] ?? 0) !== 1062) throw $e;   // 1062 = dubleret nøgle
                 $owner = q('SELECT name FROM users WHERE card_uid = ?', [$form['card_uid']])->fetchColumn();
                 $errors['card_uid'] = 'Kortet er allerede tildelt ' . $owner . '.';
             }
@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('success', 'PIN fjernet.');
                 break;
             case 'delete_faces':
-                // Ogsaa billeder, workeren ikke har naaet endnu
+                // Også billeder, workeren ikke har nået endnu
                 $dir = $config['face_upload_dir'] ?? '/var/lib/lockdin-faces';
                 foreach (q('SELECT file_name FROM face_images WHERE user_id = ? AND status = ?', [$uid, 'pending'])->fetchAll(PDO::FETCH_COLUMN) as $f) {
                     @unlink($dir . '/' . basename($f));

@@ -1,14 +1,14 @@
 # ---------------------------------------------------------------------------
-# LockdIn face-enroll-worker (Python-daemon paa VM'en)
+# LockdIn face-enroll-worker (Python-daemon på VM'en)
 #
 # Admin-panelet gemmer uploadede ansigtsbilleder (min. 5) i
-# /var/lib/lockdin-faces og en 'pending'-raekke i face_images. Workeren finder
+# /var/lib/lockdin-faces og en 'pending'-række i face_images. Workeren finder
 # ansigtet med face_recognition (dlib - samme model som adgangs-servicen),
 # gemmer embeddingen i user_faces og sletter billedet.
 # Koden ligger i services/face_enroll/. Den genbruger encode_faces fra
 # access_service.py og venv'et med dlib, som access_service.tf installerer.
 #
-# Installeres over SSH (ikke cloud-init), saa VM'en ikke genskabes.
+# Installeres over SSH (ikke cloud-init), så VM'en ikke genskabes.
 # ---------------------------------------------------------------------------
 
 locals {
@@ -20,8 +20,8 @@ locals {
     export DEBIAN_FRONTEND=noninteractive
 
     # Egen systembruger. Upload-mappen ejes af Apache (www-data, skriver
-    # billeder) med gruppen lockdin-face (laeser og sletter). setgid-bit'en
-    # giver nye filer gruppen; ingen andre maa se billederne.
+    # billeder) med gruppen lockdin-face (læser og sletter). setgid-bit'en
+    # giver nye filer gruppen; ingen andre må se billederne.
     id lockdin-face >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin lockdin-face
     install -d -m 2770 -o www-data -g lockdin-face ${local.face_upload_dir}
 
@@ -50,7 +50,7 @@ locals {
     RestartSec=5
     User=lockdin-face
     Group=lockdin-face
-    # Ansigtsgenkendelse er CPU-tung - doer-anmodninger og Apache gaar forud
+    # Ansigtsgenkendelse er CPU-tung - dør-anmodninger og Apache går forud
     Nice=10
     MemoryMax=1G
     NoNewPrivileges=true
@@ -72,7 +72,7 @@ locals {
 }
 
 resource "terraform_data" "face_enroll" {
-  # face_images-tabellen, /opt/lockdin/access_service.py og face-venv skal findes foerst
+  # face_images-tabellen, /opt/lockdin/access_service.py og face-venv skal findes først
   depends_on = [terraform_data.access_db_schema, terraform_data.access_service]
 
   triggers_replace = [
@@ -85,7 +85,7 @@ resource "terraform_data" "face_enroll" {
     type = "ssh"
     host = azurerm_public_ip.pip.ip_address
     user = var.admin_username
-    # Tom ssh_private_key_path = brug ssh-agent (kraeves hvis noeglen har passphrase)
+    # Tom ssh_private_key_path = brug ssh-agent (kræves hvis nøglen har passphrase)
     private_key = var.ssh_private_key_path != "" ? file(pathexpand(var.ssh_private_key_path)) : null
     agent       = var.ssh_private_key_path == ""
     timeout     = "5m"
@@ -96,7 +96,7 @@ resource "terraform_data" "face_enroll" {
     destination = "/tmp/face_enroll.py"
   }
 
-  # Scriptet indeholder DB-passwordet, saa kun admin maa laese det
+  # Scriptet indeholder DB-passwordet, så kun admin må læse det
   provisioner "file" {
     content     = local.face_enroll_install
     destination = "/tmp/install_face_enroll.sh"

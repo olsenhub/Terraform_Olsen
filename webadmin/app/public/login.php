@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($a && $a['locked_until'] && strtotime($a['locked_until']) > time()) {
         $error = 'Kontoen er låst efter for mange forkerte forsøg. Prøv igen om ' . LOGIN_LOCK_MINUTES . ' minutter.';
     } else {
-        // Ukendt bruger tjekkes mod en dummy-hash, saa svartiden ikke afsloerer
+        // Ukendt bruger tjekkes mod en dummy-hash, så svartiden ikke afslører
         // hvilke brugernavne der findes
         $hash = $a['password_hash'] ?? password_hash('dummy', PASSWORD_BCRYPT);
         if (password_verify($password, $hash) && $a) {

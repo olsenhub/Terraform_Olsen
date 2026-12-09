@@ -10,7 +10,7 @@ if [ -z "$WEBHOOK_URL" ]; then
   exit 0
 fi
 
-# Webhook gemmes kun laesbar for root
+# Webhook gemmes kun læsbar for root
 (umask 077; printf 'DISCORD_WEBHOOK_URL=%s\n' "$WEBHOOK_URL" > /etc/suricata-discord.env)
 
 install -d -m 755 /opt/suricata-discord

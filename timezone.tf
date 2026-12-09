@@ -1,13 +1,13 @@
 # ---------------------------------------------------------------------------
-# Tidszone paa VM'en
+# Tidszone på VM'en
 #
 # Admin-panelet gemmer tider (valid_from/valid_until) som dansk tid uden
 # tidszone, og lockdin-access sammenligner med datetime.now(). VM'en skal
-# derfor koere dansk tid, ellers er alle tider en time forskudt (UTC).
+# derfor køre dansk tid, ellers er alle tider en time forskudt (UTC).
 #
-# Koeres over SSH (ikke cloud-init), saa VM'en IKKE genskabes. Koerer igen
-# automatisk, hvis VM'en genskabes eller var.timezone aendres.
-# Python, MariaDB og PHP laeser tidszonen ved opstart -> de genstartes.
+# Køres over SSH (ikke cloud-init), så VM'en IKKE genskabes. Kører igen
+# automatisk, hvis VM'en genskabes eller var.timezone ændres.
+# Python, MariaDB og PHP læser tidszonen ved opstart -> de genstartes.
 # ---------------------------------------------------------------------------
 
 variable "timezone" {
@@ -37,7 +37,7 @@ locals {
 }
 
 resource "terraform_data" "timezone" {
-  # Servicene skal findes, foer de kan genstartes
+  # Servicene skal findes, før de kan genstartes
   depends_on = [terraform_data.access_service]
 
   triggers_replace = [

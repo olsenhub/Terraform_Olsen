@@ -2,24 +2,24 @@
 """
 LockdIn adgangs-service
 
-Bindeleddet mellem doer-enhederne (Raspberry Pi) og adgangskontrol-databasen.
-Koerer som systemd-service paa VM'en og taler med Mosquitto paa den lokale
-listener (127.0.0.1:1883) - doerene selv forbinder over TLS paa 8883.
+Bindeleddet mellem dør-enhederne (Raspberry Pi) og adgangskontrol-databasen.
+Kører som systemd-service på VM'en og taler med Mosquitto på den lokale
+listener (127.0.0.1:1883) - dørene selv forbinder over TLS på 8883.
 
 MQTT-emner (<device_id> = doors.device_id, fx door-hoveddoer):
   iot/door/<device_id>/request   Pi -> service   adgangsanmodning
-  iot/door/<device_id>/response  service -> Pi   aabn / afvis
+  iot/door/<device_id>/response  service -> Pi   åbn / afvis
   iot/door/<device_id>/status    Pi -> service   heartbeat (retained + LWT)
-  iot/door/<device_id>/command   service -> Pi   fjernaabning / snapshot
+  iot/door/<device_id>/command   service -> Pi   fjernåbning / snapshot
   iot/door/<device_id>/snapshot  Pi -> service   kamerabillede til supportsiden
 
 Ansigter tilmeldes KUN ved upload i admin-panelet (lockdin-face-enroll).
-En doer kan ikke tilmelde ansigter: saa kunne enhver med doerenes MQTT-login
-laegge sit eget ansigt paa en vilkaarlig bruger.
+En dør kan ikke tilmelde ansigter: så kunne enhver med dørenes MQTT-login
+lægge sit eget ansigt på en vilkårlig bruger.
 
 Request (JSON):
   {"request_id": "abc", "card_uid": "04:A3:2F:1B",
-   "method": "face_rfid", "image": "<base64 JPEG>"}      # primaer
+   "method": "face_rfid", "image": "<base64 JPEG>"}      # primær
   {"request_id": "abc", "card_uid": "04:A3:2F:1B",
    "method": "rfid_pin", "pin": "1234"}                    # alternativ
 
@@ -27,22 +27,22 @@ Response (JSON):
   {"request_id": "abc", "granted": true, "reason": null,
    "user": "Mette Hansen", "open_seconds": 5}
 
-Ansigtsgenkendelsen sker HER paa serveren, ikke paa doeren: doerene kan vaere
-billige enheder, og en doer skal ikke kunne sende en faerdig embedding (en
-kompromitteret doer kunne ellers genbruge en stjaalet embedding). Pi'en sender
+Ansigtsgenkendelsen sker HER på serveren, ikke på døren: dørene kan være
+billige enheder, og en dør skal ikke kunne sende en færdig embedding (en
+kompromitteret dør kunne ellers genbruge en stjålet embedding). Pi'en sender
 kun billedet; servicen finder ansigtet (face_recognition / dlib), laver
 embeddingen og sammenligner med brugerens tilmeldte ansigter.
 
-Fjernsupport: admin-siden indsaetter en raekke i door_commands. Servicen
-poller tabellen, sender kommandoen til doeren og logger aabningen i
+Fjernsupport: admin-siden indsætter en række i door_commands. Servicen
+poller tabellen, sender kommandoen til døren og logger åbningen i
 access_log med method='support'.
 
-Kamera paa supportsiden: admin-siden indsaetter action='snapshot'. Servicen
-sender {"action": "snapshot", "request_id": "<command id>"} til doeren, og
-doeren svarer paa .../snapshot. Billedet gemmes i door_snapshots - men KUN
-hvis det svarer til en kommando, servicen selv har sendt til netop den doer,
-saa en doer ikke kan skubbe vilkaarlige billeder ind i panelet. Billeder
-aeldre end SNAPSHOT_KEEP_MINUTES slettes.
+Kamera på supportsiden: admin-siden indsætter action='snapshot'. Servicen
+sender {"action": "snapshot", "request_id": "<command id>"} til døren, og
+døren svarer på .../snapshot. Billedet gemmes i door_snapshots - men KUN
+hvis det svarer til en kommando, servicen selv har sendt til netop den dør,
+så en dør ikke kan skubbe vilkårlige billeder ind i panelet. Billeder
+ældre end SNAPSHOT_KEEP_MINUTES slettes.
 """
 
 import base64
@@ -65,12 +65,12 @@ TOPIC_PREFIX = "iot/door"
 EMBEDDING_DIM = 128            # face_recognition / dlib giver 128 floats
 EMBEDDING_FMT = f"<{EMBEDDING_DIM}f"
 MAX_IMAGE_BYTES = 512 * 1024   # et 640x480 JPEG fra Pi-kameraet er ~50-100 KB
-MAX_IMAGE_SIDE = 1600          # stoerre billeder skaleres ned - HOG er langsom paa 12 MP
+MAX_IMAGE_SIDE = 1600          # større billeder skaleres ned - HOG er langsom på 12 MP
 SNAPSHOT_KEEP_MINUTES = 10     # kamerabilleder til support slettes derefter
-SNAPSHOT_MAX_AGE_SECONDS = 60  # svar paa en aeldre snapshot-kommando afvises
+SNAPSHOT_MAX_AGE_SECONDS = 60  # svar på en ældre snapshot-kommando afvises
 SNAPSHOT_ERRORS = {"disabled", "busy", "rate_limited", "no_image", "too_large", "camera_error"}
 
-# Afvisningsaarsager - samme koder som access_log.reason i database.tf
+# Afvisningsårsager - samme koder som access_log.reason i database.tf
 UNKNOWN_CARD = "unknown_card"
 INACTIVE = "inactive"
 EXPIRED = "expired"
@@ -79,7 +79,7 @@ NO_PERMISSION = "no_permission"
 FACE_MISMATCH = "face_mismatch"
 FACE_OPT_OUT = "face_opt_out"        # brugeren har fravalgt ansigt -> brug PIN
 NO_FACE_ENROLLED = "no_face_enrolled"
-NO_FACE_DETECTED = "no_face_detected"   # intet ansigt i doerens billede
+NO_FACE_DETECTED = "no_face_detected"   # intet ansigt i dørens billede
 BAD_IMAGE = "bad_image"                 # mangler / ikke et JPEG/PNG / for stort
 NO_PIN = "no_pin"
 WRONG_PIN = "wrong_pin"
@@ -135,10 +135,10 @@ def decode_image(value):
 
 
 def encode_faces(image_bytes):
-    """Embeddings for alle ansigter i et JPEG/PNG - stoerste ansigt foerst.
+    """Embeddings for alle ansigter i et JPEG/PNG - største ansigt først.
 
-    Kraever face_recognition (dlib), numpy og Pillow - de ligger i venv'et
-    /opt/lockdin/face-venv paa VM'en. Importeres her, saa testene kan koere
+    Kræver face_recognition (dlib), numpy og Pillow - de ligger i venv'et
+    /opt/lockdin/face-venv på VM'en. Importeres her, så testene kan køre
     uden.
     """
     import face_recognition
@@ -149,7 +149,7 @@ def encode_faces(image_bytes):
         img = ImageOps.exif_transpose(img).convert("RGB")   # mobilbilleder er ofte roteret i EXIF
         img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
         pixels = numpy.asarray(img)
-    # (top, right, bottom, left) - stoerste ansigt = personen taettest paa kameraet
+    # (top, right, bottom, left) - største ansigt = personen tættest på kameraet
     locations = face_recognition.face_locations(pixels, model="hog")
     locations.sort(key=lambda b: (b[2] - b[0]) * (b[1] - b[3]), reverse=True)
     return [[float(v) for v in e] for e in face_recognition.face_encodings(pixels, locations)]
@@ -168,16 +168,16 @@ def check_pin(pin, pin_hash):
 
 
 def decide(request, user, has_permission, faces, settings, now, pin_checker=check_pin):
-    """Afgoer en adgangsanmodning.
+    """Afgør en adgangsanmodning.
 
     request:        dict fra Pi'en (method, pin) + "embedding" beregnet af
-                    servicen ud fra billedet, eller "face_error" (aarsag)
-    user:           raekke fra users (dict) eller None hvis kortet er ukendt
-    has_permission: om brugerens rolle maa aabne doeren lige nu (v_current_access)
+                    servicen ud fra billedet, eller "face_error" (årsag)
+    user:           række fra users (dict) eller None hvis kortet er ukendt
+    has_permission: om brugerens rolle må åbne døren lige nu (v_current_access)
     faces:          brugerens gemte embeddings (liste af tuples)
 
-    Legitimationen (ansigt/PIN) tjekkes FOER rettigheden, saa en afvisning
-    ikke afsloerer, om et kort har adgang til en doer, foer ejeren er bevist.
+    Legitimationen (ansigt/PIN) tjekkes FØR rettigheden, så en afvisning
+    ikke afslører, om et kort har adgang til en dør, før ejeren er bevist.
     """
     method = request.get("method")
     if method not in ("face_rfid", "rfid_pin"):
@@ -254,7 +254,7 @@ class Repository:
     def __init__(self, **conn_args):
         self._conn_args = conn_args
         self._conn = None
-        self._lock = threading.Lock()   # MQTT-traad og command-poller deler forbindelsen
+        self._lock = threading.Lock()   # MQTT-tråd og command-poller deler forbindelsen
 
     def _db(self):
         import pymysql
@@ -299,14 +299,14 @@ class Repository:
         return [unpack_embedding(r["embedding"]) for r in rows]
 
     def register_failed_pin(self, user_id, settings):
-        # Atomisk: taeller op og laaser kontoen ved max forsoeg
+        # Atomisk: tæller op og låser kontoen ved max forsøg
         self._execute(
             "UPDATE users SET failed_pin_attempts = failed_pin_attempts + 1,"
             " locked_until = IF(failed_pin_attempts >= %s,"
             "   NOW() + INTERVAL %s MINUTE, locked_until)"
             " WHERE id = %s",
             (settings.max_pin_attempts, settings.lockout_minutes, user_id))
-        # (MariaDB evaluerer SET fra venstre, saa failed_pin_attempts er allerede +1)
+        # (MariaDB evaluerer SET fra venstre, så failed_pin_attempts er allerede +1)
 
     def reset_pin_attempts(self, user_id):
         self._execute("UPDATE users SET failed_pin_attempts = 0, locked_until = NULL"
@@ -333,7 +333,7 @@ class Repository:
             " WHERE c.processed_at IS NULL ORDER BY c.id")
 
     def snapshot_command(self, command_id, device_id, max_age_seconds):
-        """Den snapshot-kommando, et billede fra doeren svarer paa - eller None."""
+        """Den snapshot-kommando, et billede fra døren svarer på - eller None."""
         return self._query(
             "SELECT c.id, c.door_id FROM door_commands c JOIN doors d ON d.id = c.door_id"
             " WHERE c.id = %s AND d.device_id = %s AND c.action = 'snapshot'"
@@ -342,7 +342,7 @@ class Repository:
             (command_id, device_id, max_age_seconds), one=True)
 
     def save_snapshot(self, command_id, door_id, image, error, taken_at, keep_minutes):
-        # INSERT IGNORE: et andet svar paa samme kommando (QoS 1-dublet) gemmes ikke
+        # INSERT IGNORE: et andet svar på samme kommando (QoS 1-dublet) gemmes ikke
         self._execute(
             "INSERT IGNORE INTO door_snapshots (command_id, door_id, image, error, taken_at)"
             " VALUES (%s,%s,%s,%s,%s)", (command_id, door_id, image, error, taken_at))
@@ -394,7 +394,7 @@ class AccessService:
             elif kind == "snapshot" and payload is not None:
                 self.handle_snapshot(device_id, payload)
         except Exception:
-            # En fejl i en enkelt besked (fx DB nede) maa ikke draebe servicen
+            # En fejl i en enkelt besked (fx DB nede) må ikke dræbe servicen
             log.exception("Fejl ved behandling af %s", msg.topic)
 
     # --- Adgangsanmodning ---
@@ -405,7 +405,7 @@ class AccessService:
 
         door = self.repo.door(device_id)
         if door is None or not door["is_active"]:
-            # door_id er NOT NULL i access_log, saa ukendte doere kan ikke logges der
+            # door_id er NOT NULL i access_log, så ukendte døre kan ikke logges der
             log.warning("Anmodning fra ukendt/inaktiv doer %s", device_id)
             self.publish(device_id, "response", {**reply, "granted": False, "reason": "unknown_door"})
             return
@@ -415,8 +415,8 @@ class AccessService:
         has_perm = bool(user) and self.repo.has_permission(user["id"], device_id)
         faces = self.repo.faces(user["id"]) if user and request.get("method") == "face_rfid" else []
 
-        # Doeren maa ikke selv levere en embedding - den beregnes kun her.
-        # Kun naar der er noget at sammenligne med (dlib er det dyre skridt).
+        # Døren må ikke selv levere en embedding - den beregnes kun her.
+        # Kun når der er noget at sammenligne med (dlib er det dyre skridt).
         request = {k: v for k, v in request.items() if k not in ("embedding", "face_error")}
         face_ms = None
         if faces and not user["face_opt_out"]:
@@ -446,7 +446,7 @@ class AccessService:
                  d.reason, response_ms, face_ms)
 
     def probe_from_image(self, device_id, image):
-        """Billede fra doeren -> {"embedding": ...} eller {"face_error": aarsag}."""
+        """Billede fra døren -> {"embedding": ...} eller {"face_error": årsag}."""
         try:
             encodings = self.encoder(decode_image(image))
         except Exception as e:   # ugyldig base64, ikke et billede, korrupt JPEG ...
@@ -465,7 +465,7 @@ class AccessService:
             return
         cmd = self.repo.snapshot_command(command_id, device_id, SNAPSHOT_MAX_AGE_SECONDS)
         if cmd is None:
-            # Ikke bestilt, for gammelt eller fra en anden doer
+            # Ikke bestilt, for gammelt eller fra en anden dør
             log.warning("Uopfordret snapshot fra %s (kommando %s) ignoreret", device_id, command_id)
             return
         image, error = None, None
@@ -493,7 +493,7 @@ class AccessService:
     # --- Kommandoer fra admin-siden (door_commands) ---
     def process_commands(self):
         for cmd in self.repo.pending_commands():
-            # Markeres FOERST: fejler resten, aabnes doeren hellere 0 end 2 gange
+            # Markeres FØRST: fejler resten, åbnes døren hellere 0 end 2 gange
             self.repo.finish_command(cmd["id"], "sent")
             if cmd["action"] == "open":
                 self.publish(cmd["device_id"], "command", {
@@ -508,7 +508,7 @@ class AccessService:
                     "action": "snapshot", "request_id": str(cmd["id"])})
                 log.info("Snapshot af %s bestilt af %s", cmd["device_id"], cmd["requested_by"])
             else:
-                # Fx gamle enroll_face-raekker fra foer tilmelding ved doeren blev fjernet
+                # Fx gamle enroll_face-rækker fra før tilmelding ved døren blev fjernet
                 log.warning("Ukendt kommando %s ignoreret", cmd["action"])
 
     def command_loop(self, interval=1.0):

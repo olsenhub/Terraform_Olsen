@@ -1,12 +1,12 @@
 # ---------------------------------------------------------------------------
-# phpMyAdmin paa VM'en
+# phpMyAdmin på VM'en
 #
-# Installeres over SSH (ikke cloud-init), saa VM'en ikke genskabes.
+# Installeres over SSH (ikke cloud-init), så VM'en ikke genskabes.
 #
-# Sikkerhed: port 80 er aaben for alle og er ukrypteret HTTP. Derfor svarer
-# phpMyAdmin KUN paa forespoergsler fra VM'en selv (Require local), og man
-# tilgaar den gennem en SSH-tunnel (se outputtet phpmyadmin_tunnel). Saa gaar
-# DB-passwords krypteret gennem SSH, og kun dem der maa SSH'e ind kan bruge den.
+# Sikkerhed: port 80 er åben for alle og er ukrypteret HTTP. Derfor svarer
+# phpMyAdmin KUN på forespørgsler fra VM'en selv (Require local), og man
+# tilgår den gennem en SSH-tunnel (se outputtet phpmyadmin_tunnel). Så går
+# DB-passwords krypteret gennem SSH, og kun dem der må SSH'e ind kan bruge den.
 # ---------------------------------------------------------------------------
 
 locals {
@@ -16,17 +16,17 @@ locals {
     export DEBIAN_FRONTEND=noninteractive
     APT="apt-get -o DPkg::Lock::Timeout=300"
 
-    # Svar paa installationsspoergsmaalene paa forhaand:
+    # Svar på installationsspørgsmålene på forhånd:
     #  - konfigurer Apache automatisk
-    #  - ingen dbconfig (phpMyAdmins egen kontroldatabase er ikke noedvendig)
+    #  - ingen dbconfig (phpMyAdmins egen kontroldatabase er ikke nødvendig)
     echo "phpmyadmin phpmyadmin/reconfigure-webserver multiselect apache2" | debconf-set-selections
     echo "phpmyadmin phpmyadmin/dbconfig-install boolean false" | debconf-set-selections
 
     $APT update -q
     $APT install -y -q phpmyadmin php-mbstring php-zip php-gd php-json
 
-    # Kun adgang fra localhost (SSH-tunnel). Filnavnet starter med zz-, saa det
-    # indlaeses EFTER pakkens egen phpmyadmin.conf og overskriver adgangen.
+    # Kun adgang fra localhost (SSH-tunnel). Filnavnet starter med zz-, så det
+    # indlæses EFTER pakkens egen phpmyadmin.conf og overskriver adgangen.
     cat > /etc/apache2/conf-available/zz-phpmyadmin-restrict.conf <<'EOF'
     <Directory /usr/share/phpmyadmin>
         Require local
@@ -41,7 +41,7 @@ locals {
 }
 
 resource "terraform_data" "phpmyadmin" {
-  # Koer igen hvis scriptet aendres, eller hvis VM'en bliver genskabt
+  # Kør igen hvis scriptet ændres, eller hvis VM'en bliver genskabt
   triggers_replace = [
     azurerm_linux_virtual_machine.vm.id,
     sha256(local.phpmyadmin_install),
@@ -51,7 +51,7 @@ resource "terraform_data" "phpmyadmin" {
     type = "ssh"
     host = azurerm_public_ip.pip.ip_address
     user = var.admin_username
-    # Tom ssh_private_key_path = brug ssh-agent (kraeves hvis noeglen har passphrase)
+    # Tom ssh_private_key_path = brug ssh-agent (kræves hvis nøglen har passphrase)
     private_key = var.ssh_private_key_path != "" ? file(pathexpand(var.ssh_private_key_path)) : null
     agent       = var.ssh_private_key_path == ""
     timeout     = "5m"
@@ -64,7 +64,7 @@ resource "terraform_data" "phpmyadmin" {
 
   provisioner "remote-exec" {
     inline = [
-      # Paa en helt ny VM skal cloud-init (LAMP-installationen) vaere faerdig foerst
+      # På en helt ny VM skal cloud-init (LAMP-installationen) være færdig først
       "sudo cloud-init status --wait > /dev/null || true", # exit 2 = kun advarsler
       "sudo bash /tmp/install_phpmyadmin.sh; rc=$?; rm -f /tmp/install_phpmyadmin.sh; exit $rc",
     ]

@@ -1,23 +1,23 @@
 # ---------------------------------------------------------------------------
-# LockdIn adgangs-service (Python-daemon paa VM'en)
+# LockdIn adgangs-service (Python-daemon på VM'en)
 #
-# Lytter paa MQTT efter adgangsanmodninger fra doer-enhederne, slaar op i
-# adgangskontrol-databasen, logger forsoeget og svarer aabn/afvis.
+# Lytter på MQTT efter adgangsanmodninger fra dør-enhederne, slår op i
+# adgangskontrol-databasen, logger forsøget og svarer åbn/afvis.
 # Ansigtsgenkendelsen sker her: Pi'en sender kun kamerabilledet, og
 # servicen laver embeddingen med face_recognition (dlib).
 #
-# dlib installeres som faerdigbygget wheel (dlib-bin) i et venv, saa VM'en
-# ikke skal kompilere dlib (tager ~15 min og >2 GB RAM). Venv'et bruges ogsaa
+# dlib installeres som færdigbygget wheel (dlib-bin) i et venv, så VM'en
+# ikke skal kompilere dlib (tager ~15 min og >2 GB RAM). Venv'et bruges også
 # af face-enroll-workeren (face_enroll.tf).
 # Koden ligger i services/access_service/ - se README.md der.
 #
-# Installeres over SSH (ikke cloud-init), saa VM'en ikke genskabes. Koeres igen
-# hvis Python-koden, scriptet eller VM'en aendres.
+# Installeres over SSH (ikke cloud-init), så VM'en ikke genskabes. Køres igen
+# hvis Python-koden, scriptet eller VM'en ændres.
 #
-# MQTT-sikkerhed: servicen faar sin egen MQTT-bruger, og ACL'en strammes, saa
-# doer-brugeren kun maa SENDE anmodninger/status og kun LAESE svar/kommandoer.
-# En doer kan dermed ikke selv publicere et "aabn"-svar. .../snapshot (kamera-
-# billede til support) maa doeren skrive; servicen gemmer kun billeder, den
+# MQTT-sikkerhed: servicen får sin egen MQTT-bruger, og ACL'en strammes, så
+# dør-brugeren kun må SENDE anmodninger/status og kun LÆSE svar/kommandoer.
+# En dør kan dermed ikke selv publicere et "åbn"-svar. .../snapshot (kamera-
+# billede til support) må døren skrive; servicen gemmer kun billeder, den
 # selv har bedt om (door_commands).
 # ---------------------------------------------------------------------------
 
@@ -42,7 +42,7 @@ locals {
     install -m 644 /tmp/access_service.py /opt/lockdin/access_service.py
     install -m 755 /tmp/simulate_door.py  /opt/lockdin/simulate_door.py
 
-    # Hemmeligheder kun for root (systemd laeser filen foer DynamicUser)
+    # Hemmeligheder kun for root (systemd læser filen før DynamicUser)
     install -d -m 700 /etc/lockdin
     (umask 077; cat > /etc/lockdin/access-service.env <<'EOF'
     DB_HOST=localhost
@@ -101,13 +101,13 @@ locals {
     systemctl daemon-reload
     systemctl enable lockdin-access
     systemctl restart lockdin-access
-    sleep 5    # dlib-modellerne indlaeses foerste gang et ansigt behandles
+    sleep 5    # dlib-modellerne indlæses første gang et ansigt behandles
     systemctl is-active lockdin-access
   BASH
 }
 
 resource "terraform_data" "access_service" {
-  # Tabellerne (door_commands, doors.last_seen ...) skal findes foerst
+  # Tabellerne (door_commands, doors.last_seen ...) skal findes først
   depends_on = [terraform_data.access_db_schema]
 
   triggers_replace = [
@@ -121,7 +121,7 @@ resource "terraform_data" "access_service" {
     type = "ssh"
     host = azurerm_public_ip.pip.ip_address
     user = var.admin_username
-    # Tom ssh_private_key_path = brug ssh-agent (kraeves hvis noeglen har passphrase)
+    # Tom ssh_private_key_path = brug ssh-agent (kræves hvis nøglen har passphrase)
     private_key = var.ssh_private_key_path != "" ? file(pathexpand(var.ssh_private_key_path)) : null
     agent       = var.ssh_private_key_path == ""
     timeout     = "5m"
@@ -137,7 +137,7 @@ resource "terraform_data" "access_service" {
     destination = "/tmp/simulate_door.py"
   }
 
-  # Scriptet indeholder passwords, saa kun admin maa laese det
+  # Scriptet indeholder passwords, så kun admin må læse det
   provisioner "file" {
     content     = local.access_service_install
     destination = "/tmp/install_access_service.sh"
@@ -146,7 +146,7 @@ resource "terraform_data" "access_service" {
   provisioner "remote-exec" {
     inline = [
       "chmod 600 /tmp/install_access_service.sh",
-      # Paa en helt ny VM skal cloud-init (MQTT-installationen) vaere faerdig foerst
+      # På en helt ny VM skal cloud-init (MQTT-installationen) være færdig først
       "sudo cloud-init status --wait > /dev/null || true", # exit 2 = kun advarsler
       "sudo bash /tmp/install_access_service.sh; rc=$?; rm -f /tmp/install_access_service.sh /tmp/access_service.py /tmp/simulate_door.py; exit $rc",
     ]

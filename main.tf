@@ -19,9 +19,9 @@ provider "azurerm" {
 }
 
 locals {
-  # Alle IP'er der maa SSH'e ind og se Grafana (admin_source_ip + evt. hjemmeadresser)
+  # Alle IP'er der må SSH'e ind og se Grafana (admin_source_ip + evt. hjemmeadresser)
   admin_sources = distinct(concat([var.admin_source_ip], var.extra_admin_source_ips))
-  # MQTT-porten er som default kun aaben for admin_source_ip
+  # MQTT-porten er som default kun åben for admin_source_ip
   mqtt_source = var.mqtt_allowed_source != "" ? var.mqtt_allowed_source : var.admin_source_ip
   # Admin-panelet: kundens IT-team (customer_admin_ips) + vores egne admin-IP'er
   webadmin_sources = distinct(concat(var.customer_admin_ips, local.admin_sources))
@@ -106,7 +106,7 @@ resource "azurerm_network_security_group" "nsg" {
     destination_address_prefix = "*"
   }
 
-  # Grafana - kun fra admin_source_ip/extra_admin_source_ips, ligesom SSH (ikke aabent for alle)
+  # Grafana - kun fra admin_source_ip/extra_admin_source_ips, ligesom SSH (ikke åbent for alle)
   security_rule {
     name                       = "Allow-Grafana"
     priority                   = 130
@@ -120,7 +120,7 @@ resource "azurerm_network_security_group" "nsg" {
   }
 
   # MQTT over TLS - kun fra mqtt_allowed_source. Klartekst-porten 1883 er
-  # med vilje IKKE aaben (brokeren lytter kun paa localhost der).
+  # med vilje IKKE åben (brokeren lytter kun på localhost der).
   security_rule {
     name                       = "Allow-MQTT-TLS"
     priority                   = 140
@@ -133,7 +133,7 @@ resource "azurerm_network_security_group" "nsg" {
     destination_address_prefix = "*"
   }
 
-  # LockdIn admin-panel (HTTPS paa 8443) - kun kundens IT-team + vores egne
+  # LockdIn admin-panel (HTTPS på 8443) - kun kundens IT-team + vores egne
   # admin-IP'er. Apache har samme whitelist (Require ip) som ekstra lag.
   security_rule {
     name                       = "Allow-WebAdmin"
@@ -177,7 +177,7 @@ data "cloudinit_config" "init" {
   base64_encode = true
 
   # Ekstra Linux/SSH-brugere - oprettes af cloud-init's users-modul, inden
-  # shell-scriptene nedenfor koerer
+  # shell-scriptene nedenfor kører
   part {
     content_type = "text/cloud-config"
     filename     = "00-users.yaml"
@@ -219,7 +219,7 @@ data "cloudinit_config" "init" {
     filename     = "02-install_suricata.sh"
     content      = file("${path.module}/scripts/install_suricata.sh")
   }
-  # Alerts til Discord - kraever at Suricata er installeret
+  # Alerts til Discord - kræver at Suricata er installeret
   part {
     content_type = "text/x-shellscript"
     filename     = "03-install_discord_alerts.sh"
@@ -229,7 +229,7 @@ data "cloudinit_config" "init" {
   }
 
   # Monitoring: node_exporter + mysqld_exporter + Prometheus + Grafana -
-  # kraever at LAMP (og dashboard-DB-brugeren) er installeret
+  # kræver at LAMP (og dashboard-DB-brugeren) er installeret
   part {
     content_type = "text/x-shellscript"
     filename     = "04-install_monitoring.sh"
@@ -241,8 +241,8 @@ data "cloudinit_config" "init" {
     })
   }
 
-  # GeoIP: tagger SSH- og Suricata-adgangsforsoeg med lokation og gemmer dem
-  # i MariaDB, saa Grafana kan vise dem paa et verdenskort - kraever at
+  # GeoIP: tagger SSH- og Suricata-adgangsforsøg med lokation og gemmer dem
+  # i MariaDB, så Grafana kan vise dem på et verdenskort - kræver at
   # Suricata og Grafana (monitoring) allerede er installeret
   part {
     content_type = "text/x-shellscript"
@@ -258,7 +258,7 @@ data "cloudinit_config" "init" {
     })
   }
 
-  # MQTT-broker (Mosquitto + TLS) og metrics-exporter - kraever at monitoring
+  # MQTT-broker (Mosquitto + TLS) og metrics-exporter - kræver at monitoring
   # (Prometheus/Grafana) allerede er installeret
   part {
     content_type = "text/x-shellscript"

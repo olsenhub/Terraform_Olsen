@@ -1,18 +1,18 @@
 # ---------------------------------------------------------------------------
-# LockdIn admin-panel (PHP paa Apache, HTTPS paa port 8443)
+# LockdIn admin-panel (PHP på Apache, HTTPS på port 8443)
 #
-# Her administrerer kundens IT-team profiler, doere, adgangslog og
+# Her administrerer kundens IT-team profiler, døre, adgangslog og
 # fjernsupport. Koden ligger i webadmin/app/ - se webadmin/README.md.
 #
 # Sikkerhed i lag:
 #   1. NSG (main.tf, Allow-WebAdmin): 8443 kun fra customer_admin_ips +
 #      vores egne admin-IP'er
-#   2. Apache: samme whitelist (Require ip), saa en fejl i NSG'en ikke aabner
+#   2. Apache: samme whitelist (Require ip), så en fejl i NSG'en ikke åbner
 #   3. TLS med samme certifikat som MQTT-brokeren (egen CA, mqtt-ca.crt)
-#   4. Login (bcrypt, laas efter 5 forsoeg), CSRF-tokens, sikre cookies, CSP
+#   4. Login (bcrypt, lås efter 5 forsøg), CSRF-tokens, sikre cookies, CSP
 #
-# Installeres over SSH (ikke cloud-init), saa VM'en ikke genskabes. Koeres
-# igen hvis koden, scriptet eller VM'en aendres.
+# Installeres over SSH (ikke cloud-init), så VM'en ikke genskabes. Køres
+# igen hvis koden, scriptet eller VM'en ændres.
 # ---------------------------------------------------------------------------
 
 locals {
@@ -39,7 +39,7 @@ locals {
     APT="apt-get -o DPkg::Lock::Timeout=300"
 
     # PHP + php-mysql er installeret af install_lamp.sh; mbstring bruges til
-    # tegnlaengder paa dansk
+    # tegnlængder på dansk
     $APT install -y -q php-mbstring
     a2enmod -q ssl headers
 
@@ -50,7 +50,7 @@ locals {
     find /var/www/lockdin-admin -type d -exec chmod 755 {} +
     find /var/www/lockdin-admin -type f -exec chmod 644 {} +
 
-    # --- Konfiguration: kun root og Apache (www-data) maa laese ---
+    # --- Konfiguration: kun root og Apache (www-data) må læse ---
     install -d -m 750 -o root -g www-data /etc/lockdin-webadmin
     (umask 027; cat > /etc/lockdin-webadmin/config.json <<'EOF'
     ${local.webadmin_config}
@@ -96,7 +96,7 @@ locals {
     EOF
     a2ensite -q lockdin-admin
 
-    # --- Foerste admin-konto (password fra terraform.tfvars, saettes ved hver apply) ---
+    # --- Første admin-konto (password fra terraform.tfvars, sættes ved hver apply) ---
     HASH=$(WEBADMIN_PASS='${var.webadmin_admin_password}' php -r 'echo password_hash(getenv("WEBADMIN_PASS"), PASSWORD_BCRYPT);')
     MYSQL_PWD='${var.db_root_password}' mysql --user=root '${var.access_db_name}' -e \
       "INSERT INTO admin_users (username, password_hash) VALUES ('${var.webadmin_admin_username}', '$HASH')
@@ -108,7 +108,7 @@ locals {
 }
 
 resource "terraform_data" "webadmin" {
-  # admin_users-tabellen skal findes foerst; servicen udfoerer door_commands,
+  # admin_users-tabellen skal findes først; servicen udfører door_commands,
   # face_enroll opretter upload-mappen til ansigtsbilleder
   depends_on = [terraform_data.access_db_schema, terraform_data.access_service, terraform_data.face_enroll]
 
@@ -122,7 +122,7 @@ resource "terraform_data" "webadmin" {
     type = "ssh"
     host = azurerm_public_ip.pip.ip_address
     user = var.admin_username
-    # Tom ssh_private_key_path = brug ssh-agent (kraeves hvis noeglen har passphrase)
+    # Tom ssh_private_key_path = brug ssh-agent (kræves hvis nøglen har passphrase)
     private_key = var.ssh_private_key_path != "" ? file(pathexpand(var.ssh_private_key_path)) : null
     agent       = var.ssh_private_key_path == ""
     timeout     = "5m"
@@ -138,7 +138,7 @@ resource "terraform_data" "webadmin" {
     destination = "/tmp"
   }
 
-  # Scriptet indeholder passwords, saa kun admin maa laese det
+  # Scriptet indeholder passwords, så kun admin må læse det
   provisioner "file" {
     content     = local.webadmin_install
     destination = "/tmp/install_webadmin.sh"

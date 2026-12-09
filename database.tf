@@ -1,19 +1,19 @@
 # ---------------------------------------------------------------------------
-# Adgangskontrol-database (MariaDB paa VM'en)
+# Adgangskontrol-database (MariaDB på VM'en)
 #
-# Skemaet staar direkte her i Terraform og koeres paa den eksisterende VM over
-# SSH. Det er med vilje IKKE en cloud-init-part: en aendring i custom_data
+# Skemaet står direkte her i Terraform og køres på den eksisterende VM over
+# SSH. Det er med vilje IKKE en cloud-init-part: en ændring i custom_data
 # tvinger Terraform til at genskabe hele VM'en.
 #
-# Koeres igen automatisk, hvis SQL'en eller VM'en aendres (triggers_replace).
+# Køres igen automatisk, hvis SQL'en eller VM'en ændres (triggers_replace).
 # Alle statements er idempotente (IF NOT EXISTS / INSERT IGNORE / OR REPLACE),
-# saa det er sikkert at koere igen - men det betyder ogsaa, at nye kolonner paa
-# en EKSISTERENDE tabel kraever en ALTER TABLE herunder.
+# så det er sikkert at køre igen - men det betyder også, at nye kolonner på
+# en EKSISTERENDE tabel kræver en ALTER TABLE herunder.
 #
 # Model (rollebaseret adgang):
 #   users --role_id--> roles --role_door_access--> doors
 #   users --> user_faces   (ansigts-embeddings til genkendelse)
-#   access_log             (alle forsoeg: metode, resultat, aarsag, svartid)
+#   access_log             (alle forsøg: metode, resultat, årsag, svartid)
 # ---------------------------------------------------------------------------
 
 locals {
@@ -23,7 +23,7 @@ locals {
 
     USE `${var.access_db_name}`;
 
-    -- Roller (Receptionist, Bankraadgiver, ...)
+    -- Roller (Receptionist, Bankrådgiver, ...)
     CREATE TABLE IF NOT EXISTS roles (
       id    INT          NOT NULL AUTO_INCREMENT,
       name  VARCHAR(50)  NOT NULL,
@@ -31,7 +31,7 @@ locals {
       UNIQUE KEY uq_roles_name (name)
     ) ENGINE=InnoDB;
 
-    -- Alle doere - en raekke pr. doer/enhed
+    -- Alle døre - en række pr. dør/enhed
     CREATE TABLE IF NOT EXISTS doors (
       id          INT          NOT NULL AUTO_INCREMENT,
       name        VARCHAR(100) NOT NULL,
@@ -43,7 +43,7 @@ locals {
       UNIQUE KEY uq_doors_device_id (device_id)
     ) ENGINE=InnoDB;
 
-    -- Hvilke roller maa aabne hvilke doere (mange-til-mange)
+    -- Hvilke roller må åbne hvilke døre (mange-til-mange)
     CREATE TABLE IF NOT EXISTS role_door_access (
       role_id  INT NOT NULL,
       door_id  INT NOT NULL,
@@ -56,8 +56,8 @@ locals {
 
     -- Brugere. card_uid er NULL indtil et kort er udstedt. pin_hash er en
     -- bcrypt-hash - PIN gemmes ALDRIG i klartekst.
-    -- Midlertidige kort (gaester/glemt kort): is_temporary + valid_until.
-    -- Fratraadt medarbejder: is_active = FALSE (bevarer loggen).
+    -- Midlertidige kort (gæster/glemt kort): is_temporary + valid_until.
+    -- Fratrådt medarbejder: is_active = FALSE (bevarer loggen).
     CREATE TABLE IF NOT EXISTS users (
       id                   INT          NOT NULL AUTO_INCREMENT,
       name                 VARCHAR(100) NOT NULL,
@@ -92,14 +92,14 @@ locals {
         REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB;
 
-    -- Log over alle adgangsforsoeg.
-    --   user_id / card_uid er NULL ved ukendt kort eller support-aabning uden kort
-    --   method: face_rfid (primaer), rfid_pin (alternativ), support (fjernsupport)
+    -- Log over alle adgangsforsøg.
+    --   user_id / card_uid er NULL ved ukendt kort eller support-åbning uden kort
+    --   method: face_rfid (primær), rfid_pin (alternativ), support (fjernsupport)
     --   reason: hvorfor der blev afvist (fx no_permission, unknown_card,
     --           face_mismatch, wrong_pin, expired, locked, inactive)
-    --   response_ms: svartid til ydeevne-maalingerne i rapporten
-    -- RESTRICT paa door_id: en doer med historik kan ikke slettes (saet
-    -- is_active = FALSE i stedet). SET NULL paa user_id: loggen bevares.
+    --   response_ms: svartid til ydeevne-målingerne i rapporten
+    -- RESTRICT på door_id: en dør med historik kan ikke slettes (sæt
+    -- is_active = FALSE i stedet). SET NULL på user_id: loggen bevares.
     CREATE TABLE IF NOT EXISTS access_log (
       id                BIGINT       NOT NULL AUTO_INCREMENT,
       door_id           INT          NOT NULL,
@@ -120,21 +120,21 @@ locals {
         REFERENCES users(id) ON DELETE SET NULL
     ) ENGINE=InnoDB;
 
-    -- Tilfoejet til adgangs-servicen (services/access_service). ALTER med
-    -- IF NOT EXISTS, fordi tabellerne allerede findes paa den koerende VM.
-    --   doors.last_seen/is_online: heartbeat fra doer-enheden (MQTT .../status)
-    --   access_log.note: fritekst ved support-aabning ("glemt kort, genkendt")
+    -- Tilføjet til adgangs-servicen (services/access_service). ALTER med
+    -- IF NOT EXISTS, fordi tabellerne allerede findes på den kørende VM.
+    --   doors.last_seen/is_online: heartbeat fra dør-enheden (MQTT .../status)
+    --   access_log.note: fritekst ved support-åbning ("glemt kort, genkendt")
     ALTER TABLE doors
       ADD COLUMN IF NOT EXISTS last_seen DATETIME NULL,
       ADD COLUMN IF NOT EXISTS is_online BOOLEAN  NOT NULL DEFAULT FALSE;
     ALTER TABLE access_log
       ADD COLUMN IF NOT EXISTS note VARCHAR(255) NULL AFTER support_operator;
 
-    -- Kommandoer fra admin-siden til en doer. Servicen poller raekker med
-    -- processed_at IS NULL og sender dem til doeren over MQTT (.../command).
-    --   open:        fjernaabning fra support (logges i access_log som 'support')
-    --   enroll_face: udgaaet (ansigter tilmeldes kun i panelet). Bliver i
-    --                ENUM'en, saa gamle raekker stadig er gyldige
+    -- Kommandoer fra admin-siden til en dør. Servicen poller rækker med
+    -- processed_at IS NULL og sender dem til døren over MQTT (.../command).
+    --   open:        fjernåbning fra support (logges i access_log som 'support')
+    --   enroll_face: udgået (ansigter tilmeldes kun i panelet). Bliver i
+    --                ENUM'en, så gamle rækker stadig er gyldige
     --   snapshot:    support beder om et kamerabillede (svar i door_snapshots)
     CREATE TABLE IF NOT EXISTS door_commands (
       id            INT          NOT NULL AUTO_INCREMENT,
@@ -154,14 +154,14 @@ locals {
         REFERENCES users(id) ON DELETE SET NULL
     ) ENGINE=InnoDB;
 
-    -- Ny handling paa en eksisterende tabel -> MODIFY (idempotent)
+    -- Ny handling på en eksisterende tabel -> MODIFY (idempotent)
     ALTER TABLE door_commands
       MODIFY action ENUM('open','enroll_face','snapshot') NOT NULL;
 
-    -- Kamerabilleder fra doeren til supportsiden (command 'snapshot').
-    -- Een raekke pr. kommando; image er NULL, hvis doeren svarede med en fejl.
-    -- Servicen sletter billeder aeldre end SNAPSHOT_KEEP_MINUTES (10), saa
-    -- der ikke opbygges et videoarkiv. Hvem der bad om billedet, staar i
+    -- Kamerabilleder fra døren til supportsiden (command 'snapshot').
+    -- Een række pr. kommando; image er NULL, hvis døren svarede med en fejl.
+    -- Servicen sletter billeder ældre end SNAPSHOT_KEEP_MINUTES (10), så
+    -- der ikke opbygges et videoarkiv. Hvem der bad om billedet, står i
     -- door_commands.requested_by.
     CREATE TABLE IF NOT EXISTS door_snapshots (
       id            INT          NOT NULL AUTO_INCREMENT,
@@ -183,11 +183,11 @@ locals {
     -- Ansigtsbilleder uploadet i admin-panelet (min. 5 ad gangen). Filen
     -- ligger i /var/lib/lockdin-faces, til face-enroll-workeren
     -- (services/face_enroll) har lavet en embedding i user_faces - derefter
-    -- slettes billedet, og kun raekken med status bevares.
-    --   ok:             praecis et ansigt -> embedding gemt
+    -- slettes billedet, og kun rækken med status bevares.
+    --   ok:             præcis et ansigt -> embedding gemt
     --   no_face:        intet ansigt fundet
     --   multiple_faces: flere ansigter - vi ved ikke hvilket
-    --   error:          kunne ikke laese billedet
+    --   error:          kunne ikke læse billedet
     CREATE TABLE IF NOT EXISTS face_images (
       id            INT          NOT NULL AUTO_INCREMENT,
       user_id       INT          NOT NULL,
@@ -204,8 +204,8 @@ locals {
     ) ENGINE=InnoDB;
 
     -- Logins til admin-panelet (webadmin.tf). password_hash er PHP's
-    -- password_hash(). Efter 5 forkerte logins laases kontoen i 15 min.
-    -- Den foerste konto oprettes af webadmin.tf ud fra terraform.tfvars.
+    -- password_hash(). Efter 5 forkerte logins låses kontoen i 15 min.
+    -- Den første konto oprettes af webadmin.tf ud fra terraform.tfvars.
     CREATE TABLE IF NOT EXISTS admin_users (
       id             INT          NOT NULL AUTO_INCREMENT,
       username       VARCHAR(50)  NOT NULL,
@@ -218,9 +218,9 @@ locals {
       UNIQUE KEY uq_admin_users_username (username)
     ) ENGINE=InnoDB;
 
-    -- Hvem maa aabne hvilken doer LIGE NU (aktiv bruger, gyldig periode,
-    -- aktiv doer, rollen har adgang). Backend slaar op her paa card_uid +
-    -- device_id; PIN/ansigt/laast konto tjekkes bagefter i backend.
+    -- Hvem må åbne hvilken dør LIGE NU (aktiv bruger, gyldig periode,
+    -- aktiv dør, rollen har adgang). Backend slår op her på card_uid +
+    -- device_id; PIN/ansigt/låst konto tjekkes bagefter i backend.
     CREATE OR REPLACE VIEW v_current_access AS
       SELECT u.id AS user_id, u.name AS user_name, u.card_uid, u.pin_hash,
              u.face_opt_out, u.locked_until,
@@ -234,11 +234,11 @@ locals {
         AND (u.valid_from  IS NULL OR u.valid_from  <= NOW())
         AND (u.valid_until IS NULL OR u.valid_until >  NOW());
 
-    -- Startdata: roller, doere og rolle->doer-matrix fra casen.
-    -- Kun hoveddoer og oekonomiafdeling er med i proof of concept (aktive).
+    -- Startdata: roller, døre og rolle->dør-matrix fra casen.
+    -- Kun hoveddør og økonomiafdeling er med i proof of concept (aktive).
     -- Navnene vises i panelet og staves med æ, ø og å (utf8mb4).
-    -- Tidligere udrulninger brugte oe/ae/aa: omdoeb dem foerst, saa INSERT
-    -- IGNORE nedenfor ikke laver dubletter. Doere findes via device_id.
+    -- Tidligere udrulninger brugte oe/ae/aa: omdøb dem først, så INSERT
+    -- IGNORE nedenfor ikke laver dubletter. Døre findes via device_id.
     UPDATE roles SET name = 'Bankrådgiver'        WHERE name = 'Bankraadgiver';
     UPDATE roles SET name = 'Økonomimedarbejder'  WHERE name = 'Oekonomimedarbejder';
     UPDATE roles SET name = 'Gæst'                WHERE name = 'Gaest';
@@ -266,16 +266,16 @@ locals {
         OR (r.name = 'IT-ansvarlig')
         OR (r.name = 'Gæst'               AND d.name IN ('Hoveddør'));
 
-    -- PoC: oekonomiafdelingen ligger i en separat bygning, saa
-    -- oekonomimedarbejderen har IKKE adgang til hoveddoeren/receptionen.
-    -- (INSERT IGNORE fjerner ikke raekker fra en tidligere udrulning.)
+    -- PoC: økonomiafdelingen ligger i en separat bygning, så
+    -- økonomimedarbejderen har IKKE adgang til hoveddøren/receptionen.
+    -- (INSERT IGNORE fjerner ikke rækker fra en tidligere udrulning.)
     DELETE ra FROM role_door_access ra
       JOIN roles r ON r.id = ra.role_id
       JOIN doors d ON d.id = ra.door_id
      WHERE r.name = 'Økonomimedarbejder' AND d.name IN ('Hoveddør','Reception');
     UPDATE doors SET location = 'Separat bygning' WHERE device_id = 'door-oekonomi';
 
-    -- Applikationsbruger til backend/doer-enheder: kun data, ingen DDL
+    -- Applikationsbruger til backend/dør-enheder: kun data, ingen DDL
     CREATE USER IF NOT EXISTS '${var.access_db_username}'@'${var.access_db_host}'
       IDENTIFIED BY '${var.access_db_password}';
     ALTER USER '${var.access_db_username}'@'${var.access_db_host}'
@@ -283,12 +283,12 @@ locals {
     GRANT SELECT, INSERT, UPDATE, DELETE
       ON `${var.access_db_name}`.* TO '${var.access_db_username}'@'${var.access_db_host}';
 
-    -- Dashboard-brugeren (oprettet i install_lamp.sh med SELECT ON *.*) faar
-    -- skaaret ned til det den bruger: Grafana laeser `security` og
+    -- Dashboard-brugeren (oprettet i install_lamp.sh med SELECT ON *.*) får
+    -- skåret ned til det den bruger: Grafana læser `security` og
     -- adgangskontrol-databasen, mysqld_exporter skal bruge PROCESS og
     -- REPLICATION CLIENT. Rettes her og ikke i install_lamp.sh, fordi en
-    -- cloud-init-aendring genskaber VM'en.
-    -- GRANT foer REVOKE goer det idempotent (REVOKE fejler, hvis grant mangler).
+    -- cloud-init-ændring genskaber VM'en.
+    -- GRANT før REVOKE gør det idempotent (REVOKE fejler, hvis grant mangler).
     GRANT SELECT ON *.* TO '${var.dashboard_db_username}'@'${var.dashboard_db_host}';
     REVOKE SELECT ON *.* FROM '${var.dashboard_db_username}'@'${var.dashboard_db_host}';
     GRANT PROCESS, REPLICATION CLIENT ON *.*
@@ -305,7 +305,7 @@ locals {
 }
 
 resource "terraform_data" "access_db_schema" {
-  # Koer igen hvis skemaet aendres, eller hvis VM'en bliver genskabt
+  # Kør igen hvis skemaet ændres, eller hvis VM'en bliver genskabt
   triggers_replace = [
     azurerm_linux_virtual_machine.vm.id,
     sha256(local.access_db_schema),
@@ -315,13 +315,13 @@ resource "terraform_data" "access_db_schema" {
     type = "ssh"
     host = azurerm_public_ip.pip.ip_address
     user = var.admin_username
-    # Tom ssh_private_key_path = brug ssh-agent (kraeves hvis noeglen har passphrase)
+    # Tom ssh_private_key_path = brug ssh-agent (kræves hvis nøglen har passphrase)
     private_key = var.ssh_private_key_path != "" ? file(pathexpand(var.ssh_private_key_path)) : null
     agent       = var.ssh_private_key_path == ""
     timeout     = "5m"
   }
 
-  # Upload SQL'en (indeholder app-passwordet, saa kun admin maa laese den)
+  # Upload SQL'en (indeholder app-passwordet, så kun admin må læse den)
   provisioner "file" {
     content     = local.access_db_schema
     destination = "/tmp/access_db_schema.sql"
@@ -330,7 +330,7 @@ resource "terraform_data" "access_db_schema" {
   provisioner "remote-exec" {
     inline = [
       "chmod 600 /tmp/access_db_schema.sql",
-      # Paa en helt ny VM skal cloud-init (LAMP-installationen) vaere faerdig foerst
+      # På en helt ny VM skal cloud-init (LAMP-installationen) være færdig først
       "sudo cloud-init status --wait > /dev/null || true", # exit 2 = kun advarsler
       "MYSQL_PWD='${var.db_root_password}' mysql --user=root --default-character-set=utf8mb4 < /tmp/access_db_schema.sql; rc=$?; rm -f /tmp/access_db_schema.sql; exit $rc",
     ]

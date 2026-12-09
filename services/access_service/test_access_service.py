@@ -4,9 +4,9 @@ Tests af adgangs-servicen.
 
   python3 -m unittest -v test_access_service.py
 
-Beslutningslogikken testes uden noget installeret. MQTT-rundturen kraever
+Beslutningslogikken testes uden noget installeret. MQTT-rundturen kræver
 paho-mqtt + en lokal `mosquitto` og springes ellers over. SQL'en mod MariaDB
-testes ikke her - den koeres paa VM'en (se README.md).
+testes ikke her - den køres på VM'en (se README.md).
 """
 
 import base64
@@ -38,7 +38,7 @@ def fake_embedding(name):
 
 
 def fake_encoder(image_bytes):
-    """Erstatter dlib i testene: "billedet" er en tekstfil med navne paa de
+    """Erstatter dlib i testene: "billedet" er en tekstfil med navne på de
     ansigter, det indeholder ("mette", "mette,tyv", "" = intet ansigt)."""
     names = image_bytes.decode().strip()
     if names == "korrupt":
@@ -113,7 +113,7 @@ class DecideTest(unittest.TestCase):
     def test_locked_account(self):
         d = self.decide(pin_req(), user(locked_until=NOW + timedelta(minutes=3)))
         self.assertEqual(d.reason, svc.LOCKED)
-        self.assertFalse(d.failed_pin)  # laast konto taeller ikke yderligere op
+        self.assertFalse(d.failed_pin)  # låst konto tæller ikke yderligere op
 
     def test_lock_expired(self):
         self.assertTrue(self.decide(pin_req(), user(locked_until=NOW - timedelta(minutes=1))).granted)
@@ -130,8 +130,8 @@ class DecideTest(unittest.TestCase):
         self.assertEqual(d.reason, svc.EXPIRED)
 
     def test_credentials_checked_before_permission(self):
-        # Forkert PIN paa en doer uden adgang skal svare wrong_pin, ikke
-        # no_permission - ellers afsloeres rettigheder foer ejeren er bevist
+        # Forkert PIN på en dør uden adgang skal svare wrong_pin, ikke
+        # no_permission - ellers afsløres rettigheder før ejeren er bevist
         self.assertEqual(self.decide(pin_req("0000"), user(), perm=False).reason, svc.WRONG_PIN)
 
     def test_bad_requests(self):
@@ -163,7 +163,7 @@ class HelpersTest(unittest.TestCase):
             import bcrypt
         except ImportError:
             self.skipTest("bcrypt ikke installeret")
-        # Som PHP's password_hash('1234', PASSWORD_BCRYPT) - med $2y$-praefiks
+        # Som PHP's password_hash('1234', PASSWORD_BCRYPT) - med $2y$-præfiks
         php_hash = "$2y$" + bcrypt.hashpw(b"1234", bcrypt.gensalt(4)).decode()[4:]
         self.assertTrue(svc.check_pin("1234", php_hash))
         self.assertFalse(svc.check_pin("0000", php_hash))
@@ -171,7 +171,7 @@ class HelpersTest(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Billede fra doeren -> embedding paa serveren (uden MQTT)
+# Billede fra døren -> embedding på serveren (uden MQTT)
 # ---------------------------------------------------------------------------
 
 def b64(text):
@@ -205,8 +205,8 @@ class ServerSideFaceTest(unittest.TestCase):
         self.assertEqual(self.request(image=b64("tyv"))["reason"], "face_mismatch")
 
     def test_largest_face_decides(self):
-        # encode_faces sorterer stoerste ansigt foerst - en forbipasserende
-        # bag brugeren maa hverken hjaelpe eller skade
+        # encode_faces sorterer største ansigt først - en forbipasserende
+        # bag brugeren må hverken hjælpe eller skade
         self.assertTrue(self.request(image=b64("mette,tyv"))["granted"])
         self.assertEqual(self.request(image=b64("tyv,mette"))["reason"], "face_mismatch")
 
@@ -220,7 +220,7 @@ class ServerSideFaceTest(unittest.TestCase):
         self.assertEqual(self.request(image="A" * (svc.MAX_IMAGE_BYTES * 2))["reason"], "bad_image")
 
     def test_door_cannot_send_its_own_embedding(self):
-        # En kompromitteret doer med en stjaalet embedding kommer ikke ind
+        # En kompromitteret dør med en stjålet embedding kommer ikke ind
         reply = self.request(embedding=fake_embedding("mette"))
         self.assertFalse(reply["granted"])
         self.assertEqual(reply["reason"], "bad_image")
@@ -235,7 +235,7 @@ class ServerSideFaceTest(unittest.TestCase):
         self.assertEqual(calls, [])
 
     def test_door_cannot_enroll_faces(self):
-        # Ansigter tilmeldes kun via panelet; en doer maa ikke kunne tilfoeje et
+        # Ansigter tilmeldes kun via panelet; en dør må ikke kunne tilføje et
         self.repo.face_store[1] = []
         msg = types.SimpleNamespace(topic="iot/door/door-hoveddoer/enroll",
                                     payload=json.dumps({"user_id": 1, "image": b64("mette")}).encode())
@@ -265,7 +265,7 @@ class SnapshotTest(unittest.TestCase):
     def test_command_sent_with_command_id(self):
         self.assertEqual(self.client.sent, [("iot/door/door-hoveddoer/command",
                                              {"action": "snapshot", "request_id": "42"})])
-        self.assertEqual(self.repo.log, [])   # et billede er ikke et adgangsforsoeg
+        self.assertEqual(self.repo.log, [])   # et billede er ikke et adgangsforsøg
 
     def test_image_is_stored(self):
         self.reply(request_id="42", image=base64.b64encode(JPEG).decode(),
@@ -280,12 +280,12 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(self.repo.snapshots[42]["error"], "rate_limited")
         self.assertEqual(self.repo.results[42], "error:rate_limited")
         self.reply(request_id="42", error="<script>")
-        self.assertEqual(self.repo.snapshots[42]["error"], "rate_limited")   # foerste svar vinder
+        self.assertEqual(self.repo.snapshots[42]["error"], "rate_limited")   # første svar vinder
 
     def test_only_requested_snapshots_are_stored(self):
         img = base64.b64encode(JPEG).decode()
         self.reply(request_id="99", image=img)                          # ikke bestilt
-        self.reply(device="door-oekonomi", request_id="42", image=img)  # anden doer
+        self.reply(device="door-oekonomi", request_id="42", image=img)  # anden dør
         self.reply(request_id="abc", image=img)
         self.reply(image=img)
         self.assertEqual(self.repo.snapshots, {})
@@ -411,19 +411,19 @@ class MqttRoundTripTest(unittest.TestCase):
         # 1) Receptionistens ansigt er tilmeldt via panelet (upload)
         self.repo.face_store[1] = [tuple(fake_embedding("mette"))]
 
-        # 2) Hoveddoer: godkendt
+        # 2) Hoveddør: godkendt
         out = self.door("--device", "door-hoveddoer", "--card", "04:A3:2F:1B", "--image", self.img("mette"))
         self.assertIn("AABN", out)
 
-        # 3) Oekonomiafdeling: afvist pga. rolle
+        # 3) Økonomiafdeling: afvist pga. rolle
         out = self.door("--device", "door-oekonomi", "--card", "04:A3:2F:1B", "--image", self.img("mette"))
         self.assertIn("AFVIST: no_permission", out)
 
-        # 4) Fremmed ansigt paa receptionistens kort
+        # 4) Fremmed ansigt på receptionistens kort
         out = self.door("--device", "door-hoveddoer", "--card", "04:A3:2F:1B", "--image", self.img("tyv"))
         self.assertIn("AFVIST: face_mismatch", out)
 
-        # 5) Ukendt doer
+        # 5) Ukendt dør
         out = self.door("--device", "door-findes-ikke", "--card", "04:A3:2F:1B", "--pin", "1")
         self.assertIn("AFVIST: unknown_door", out)
 
@@ -434,7 +434,7 @@ class MqttRoundTripTest(unittest.TestCase):
 
     def test_remote_open_reaches_door(self):
         listener = subprocess.Popen(
-            # -u: ellers ligger outputtet i bufferen, naar processen stoppes
+            # -u: ellers ligger outputtet i bufferen, når processen stoppes
             [sys.executable, "-u", os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulate_door.py"),
              "--port", str(self.port), "--user", "iot_device", "--password", "devpass",
              "--device", "door-hoveddoer", "--listen"],
@@ -455,7 +455,7 @@ class MqttRoundTripTest(unittest.TestCase):
         self.assertEqual(support[-1]["note"], "Glemt kort")
 
     def test_door_cannot_fake_a_response(self):
-        # ACL: doer-brugeren maa ikke publicere paa .../response
+        # ACL: dør-brugeren må ikke publicere på .../response
         import paho.mqtt.client as mqtt
         got = threading.Event()
         spy = svc.make_client("spy")

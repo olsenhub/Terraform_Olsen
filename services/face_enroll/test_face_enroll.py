@@ -4,9 +4,9 @@ Tests af face-enroll-workeren.
 
   python3 -m unittest -v test_face_enroll.py
 
-Workerens flow testes med en falsk encoder og et falsk repository, saa der
-ikke skal vaere noget installeret. Den rigtige encoder (face_recognition +
-dlib) testes kun, hvis pakken findes, og kun paa et billede uden ansigt.
+Workerens flow testes med en falsk encoder og et falsk repository, så der
+ikke skal være noget installeret. Den rigtige encoder (face_recognition +
+dlib) testes kun, hvis pakken findes, og kun på et billede uden ansigt.
 """
 
 import os

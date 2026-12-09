@@ -1,9 +1,9 @@
 <?php
 // ---------------------------------------------------------------------------
-// LockdIn admin-panel - faelles opsaetning for alle sider
+// LockdIn admin-panel - fælles opsætning for alle sider
 //
 // Konfiguration (DB-login m.m.) ligger UDEN FOR web-roden i en JSON-fil, som
-// webadmin.tf skriver paa VM'en. Lokalt kan stien saettes med LOCKDIN_CONFIG.
+// webadmin.tf skriver på VM'en. Lokalt kan stien sættes med LOCKDIN_CONFIG.
 // ---------------------------------------------------------------------------
 
 declare(strict_types=1);
@@ -25,7 +25,7 @@ if (!is_array($config)) {
 
 date_default_timezone_set($config['timezone'] ?? 'Europe/Copenhagen');
 
-// --- Session: kun over HTTPS, ikke tilgaengelig for JavaScript ---
+// --- Session: kun over HTTPS, ikke tilgængelig for JavaScript ---
 session_name('lockdin_admin');
 session_set_cookie_params([
     'lifetime' => 0,
@@ -76,7 +76,7 @@ function redirect(string $to): void
     exit;
 }
 
-/** Besked til naeste side: "<strong>Gemt.</strong> Profilen er opdateret." */
+/** Besked til næste side: "<strong>Gemt.</strong> Profilen er opdateret." */
 function flash(string $kind, string $title, string $text = ''): void
 {
     $_SESSION['flash'] = [$kind, $title, $text];
@@ -129,7 +129,7 @@ function label(string $kind, string $text): string
     return '<span class="li-label li-label-' . h($kind) . '">' . h($text) . '</span>';
 }
 
-/** Status for en bruger-raekke: [label-type, tekst] */
+/** Status for en bruger-række: [label-type, tekst] */
 function user_status(array $u): array
 {
     $now = date('Y-m-d H:i:s');
@@ -151,7 +151,7 @@ const FACE_IMAGE_STATUS = [
 
 /**
  * Gem uploadede ansigtsbilleder (<input type=file name=photos[] multiple>) i
- * upload-mappen og opret face_images-raekker. Alt eller intet: er et billede
+ * upload-mappen og opret face_images-rækker. Alt eller intet: er et billede
  * ugyldigt, gemmes ingen. Returnerer antal gemte eller en fejltekst.
  */
 function save_face_images(array $files, int $userId, string $admin): int|string
@@ -177,7 +177,7 @@ function save_face_images(array $files, int $userId, string $admin): int|string
             return $f['name'] . ' er for stort (maks. ' . (MAX_FACE_IMAGE_BYTES >> 20) . ' MB).';
         }
         if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp'])) return 'Upload af ' . $f['name'] . ' fejlede.';
-        // Indholdet afgoer typen - ikke filnavnet eller browserens Content-Type
+        // Indholdet afgør typen - ikke filnavnet eller browserens Content-Type
         $mime = $finfo->file($f['tmp']);
         if (!isset($ext[$mime]) || @getimagesize($f['tmp']) === false) return $f['name'] . ' er ikke et JPEG- eller PNG-billede.';
         $f['ext'] = $ext[$mime];
@@ -189,7 +189,7 @@ function save_face_images(array $files, int $userId, string $admin): int|string
     db()->beginTransaction();
     try {
         foreach ($list as $f) {
-            // Tilfaeldigt navn: brugerens filnavn kommer aldrig i naerheden af disken
+            // Tilfældigt navn: brugerens filnavn kommer aldrig i nærheden af disken
             $name = bin2hex(random_bytes(16)) . '.' . $f['ext'];
             if (!move_uploaded_file($f['tmp'], "$dir/$name")) throw new RuntimeException('move_uploaded_file');
             chmod("$dir/$name", 0640);

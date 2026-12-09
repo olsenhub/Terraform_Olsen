@@ -1,23 +1,23 @@
 #!/bin/bash
 set -euo pipefail
 
-# Dette script koeres automatisk af cloud-init efter LAMP-stacken er installeret.
+# Dette script køres automatisk af cloud-init efter LAMP-stacken er installeret.
 # Installerer node_exporter (system-metrics), mysqld_exporter (DB-metrics via
 # den read-only dashboard-bruger), Prometheus (samler metrics) og Grafana
 # (visualisering).
-# Log kan ses paa VM'en med: sudo cat /var/log/monitoring-install.log
+# Log kan ses på VM'en med: sudo cat /var/log/monitoring-install.log
 
 exec > >(tee /var/log/monitoring-install.log) 2>&1
 echo "=== Starter monitoring-installation: $(date) ==="
 
 export DEBIAN_FRONTEND=noninteractive
 
-# --- node_exporter: CPU, RAM, disk, netvaerk, load ---
+# --- node_exporter: CPU, RAM, disk, netværk, load ---
 apt-get install -y prometheus-node-exporter
 systemctl enable --now prometheus-node-exporter
 
 # --- mysqld_exporter: DB-metrics via read-only dashboard-brugeren ---
-# unix-socket bruges i stedet for TCP, saa det virker uanset om
+# unix-socket bruges i stedet for TCP, så det virker uanset om
 # dashboard_db_host er sat til "localhost" eller noget bredere.
 apt-get install -y prometheus-mysqld-exporter
 cat > /etc/default/prometheus-mysqld-exporter <<EOF
@@ -45,7 +45,7 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9104"]
 
-  # MQTT-broker (exporteren installeres af install_mqtt.sh, som koerer efter dette script)
+  # MQTT-broker (exporteren installeres af install_mqtt.sh, som kører efter dette script)
   - job_name: "mqtt_broker"
     static_configs:
       - targets: ["localhost:9344"]
@@ -53,7 +53,7 @@ EOF
 systemctl enable --now prometheus
 systemctl restart prometheus
 
-# --- Grafana: web-dashboard paa port 3000 ---
+# --- Grafana: web-dashboard på port 3000 ---
 apt-get install -y wget gnupg
 mkdir -p /etc/apt/keyrings
 wget -q -O - https://apt.grafana.com/gpg.key | gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
@@ -74,16 +74,16 @@ datasources:
     isDefault: true
 EOF
 
-# --- Admin-login: saettes FOER foerste opstart, da Grafana kun bruger
-#     disse vaerdier til at oprette admin-kontoen ved allerfoerste boot ---
+# --- Admin-login: sættes FØR første opstart, da Grafana kun bruger
+#     disse værdier til at oprette admin-kontoen ved allerførste boot ---
 cat > /etc/grafana/grafana.ini <<EOF
 [security]
 admin_user = ${grafana_admin_user}
 admin_password = ${grafana_admin_password}
 EOF
 
-# --- Dashboard-provisioning: peger Grafana paa en mappe med dashboard-JSON,
-#     saa dashboards overlever selvom VM'en bliver genskabt ---
+# --- Dashboard-provisioning: peger Grafana på en mappe med dashboard-JSON,
+#     så dashboards overlever selvom VM'en bliver genskabt ---
 mkdir -p /var/lib/grafana/dashboards
 cat > /etc/grafana/provisioning/dashboards/default.yaml <<'EOF'
 apiVersion: 1
@@ -101,7 +101,7 @@ systemctl enable --now grafana-server
 systemctl restart grafana-server
 
 # --- Importer kendte community-dashboards fra grafana.com via Grafana's API,
-#     som ogsaa loeser datasource-mapping (samme som "Import" i UI'en) ---
+#     som også løser datasource-mapping (samme som "Import" i UI'en) ---
 apt-get install -y jq
 
 GRAFANA_AUTH="${grafana_admin_user}:${grafana_admin_password}"
@@ -116,7 +116,7 @@ import_grafana_dashboard() {
   dash_json=$(curl -sL "https://grafana.com/api/dashboards/$dash_id/revisions/latest/download" || echo '{}')
   inputs=$(echo "$dash_json" | jq -c '[(.__inputs // [])[] | {name: .name, type: "datasource", pluginId: .pluginId, value: "Prometheus"}]')
   # Bygges som bash-string i stedet for "jq --argjson", da store dashboards
-  # (Node Exporter Full er 200+ KB) ellers rammer OS'ets groense for
+  # (Node Exporter Full er 200+ KB) ellers rammer OS'ets grønse for
   # kommandolinje-argumenter ("Argument list too long")
   payload="{\"dashboard\": $dash_json, \"overwrite\": true, \"inputs\": $inputs}"
   echo "$payload" | curl -sf -u "$GRAFANA_AUTH" -H "Content-Type: application/json" \

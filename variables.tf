@@ -69,7 +69,7 @@ variable "additional_users" {
     username            = string
     ssh_public_key_path = string
     sudo                = optional(bool, true)
-    # Sti til brugerens PRIVATE noegle paa egen computer - vises kun i
+    # Sti til brugerens PRIVATE nøgle på egen computer - vises kun i
     # Discord-beskeden. Tom = ssh_public_key_path uden .pub
     ssh_private_key_hint = optional(string, "")
   }))
@@ -197,7 +197,7 @@ variable "access_db_host" {
 }
 
 # ---------------------------------------------------------------------------
-# Discord-besked med IP naar serveren er deployet (notify.tf)
+# Discord-besked med IP når serveren er deployet (notify.tf)
 # ---------------------------------------------------------------------------
 variable "access_service_mqtt_password" {
   description = "MQTT-password til adgangs-servicen (access_service.tf) - brugeren 'access_service' paa den lokale listener"
@@ -205,7 +205,7 @@ variable "access_service_mqtt_password" {
   sensitive   = true
 
   validation {
-    # Ingen anfoerselstegn/backslash: passwordet indsaettes i et bash-script
+    # Ingen anførselstegn/backslash: passwordet indsættes i et bash-script
     condition     = length(var.access_service_mqtt_password) >= 12 && !can(regex("['\"\\\\]", var.access_service_mqtt_password))
     error_message = "access_service_mqtt_password skal vaere mindst 12 tegn og maa ikke indeholde ' \" eller \\."
   }
@@ -239,7 +239,7 @@ variable "webadmin_admin_password" {
   sensitive   = true
 
   validation {
-    # Ingen anfoerselstegn/backslash: passwordet indsaettes i et bash-script
+    # Ingen anførselstegn/backslash: passwordet indsættes i et bash-script
     condition     = length(var.webadmin_admin_password) >= 12 && !can(regex("['\"\\\\]", var.webadmin_admin_password))
     error_message = "webadmin_admin_password skal vaere mindst 12 tegn og maa ikke indeholde ' \" eller \\."
   }

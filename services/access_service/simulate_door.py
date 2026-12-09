@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-Simuleret doer-enhed - test adgangs-servicen uden Raspberry Pi.
+Simuleret dør-enhed - test adgangs-servicen uden Raspberry Pi.
 
-Sender en adgangsanmodning som doeren ville goere og venter paa svaret.
-Ansigtet sendes som et JPEG/PNG (--image), praecis som Pi'ens kamera goer -
+Sender en adgangsanmodning som døren ville gøre og venter på svaret.
+Ansigtet sendes som et JPEG/PNG (--image), præcis som Pi'ens kamera gør -
 serveren finder ansigtet og laver embeddingen.
 
-Paa VM'en (lokal listener, doer-brugerens login):
+På VM'en (lokal listener, dør-brugerens login):
   python3 /opt/lockdin/simulate_door.py --user iot_device --password '...' \\
       --device door-hoveddoer --card 04:A3:2F:1B --pin 1234
 
-Fra en laptop/Pi (TLS paa 8883, kraever mqtt-ca.crt):
+Fra en laptop/Pi (TLS på 8883, kræver mqtt-ca.crt):
   python3 simulate_door.py --host <mqtt_host> --port 8883 --cafile mqtt-ca.crt ...
 
 Eksempler:
   --card 04:A3:2F:1B --pin 1234            RFID + PIN
   --card 04:A3:2F:1B --image mette.jpg     RFID + ansigt
-  --listen                                 vis kommandoer (fjernaabning) til doeren
+  --listen                                 vis kommandoer (fjernåbning) til døren
 """
 
 import argparse
@@ -64,7 +64,7 @@ def main():
     if a.cafile:
         client.tls_set(ca_certs=a.cafile, tls_version=ssl.PROTOCOL_TLS_CLIENT)
     if a.listen:
-        # Som en rigtig doer: broker melder "offline", hvis forbindelsen doer
+        # Som en rigtig dør: broker melder "offline", hvis forbindelsen dør
         client.will_set(f"{base}/status", json.dumps({"online": False}), qos=1, retain=True)
 
     sent_at = [0.0]
@@ -111,7 +111,7 @@ def main():
         elif not got_reply.wait(a.timeout):
             print("Intet svar - koerer lockdin-access? (sudo journalctl -u lockdin-access)")
             sys.exit(1)
-        time.sleep(0.2)  # lad QoS1-beskeder blive sendt faerdigt
+        time.sleep(0.2)  # lad QoS1-beskeder blive sendt færdigt
     except KeyboardInterrupt:
         if a.listen:
             client.publish(f"{base}/status", json.dumps({"online": False}), qos=1, retain=True).wait_for_publish()

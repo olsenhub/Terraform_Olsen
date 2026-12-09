@@ -1,10 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# Dette script koeres automatisk af cloud-init efter Suricata og monitoring
-# er installeret. GeoIP-tagger SSH- og Suricata-adgangsforsoeg og gemmer dem
-# i MariaDB, saa Grafana kan vise dem paa et verdenskort (Geomap-panel).
-# Log kan ses paa VM'en med: sudo cat /var/log/geoip-install.log
+# Dette script køres automatisk af cloud-init efter Suricata og monitoring
+# er installeret. GeoIP-tagger SSH- og Suricata-adgangsforsøg og gemmer dem
+# i MariaDB, så Grafana kan vise dem på et verdenskort (Geomap-panel).
+# Log kan ses på VM'en med: sudo cat /var/log/geoip-install.log
 
 exec > >(tee /var/log/geoip-install.log) 2>&1
 echo "=== Starter GeoIP-installation: $(date) ==="
@@ -23,10 +23,10 @@ chmod 600 /etc/GeoIP.conf
 
 geoipupdate
 
-# --- Python-afhaengigheder til ingestion-scriptet ---
+# --- Python-afhængigheder til ingestion-scriptet ---
 pip3 install geoip2 mysql-connector-python
 
-# --- MariaDB: tabel til geo-taggede adgangsforsoeg + dedikeret write-bruger
+# --- MariaDB: tabel til geo-taggede adgangsforsøg + dedikeret write-bruger
 #     (adskilt fra den read-only dashboard-bruger, som Grafana bruger) ---
 mysql --user=root --password='${db_root_password}' <<MYSQL_SCRIPT
 CREATE DATABASE IF NOT EXISTS security;
@@ -46,12 +46,12 @@ GRANT INSERT, SELECT ON security.access_attempts TO 'geoip_ingest'@'localhost';
 FLUSH PRIVILEGES;
 MYSQL_SCRIPT
 
-# --- Ingestion-script: laeser SSH- og Suricata-forsoeg, GeoIP-tagger dem
+# --- Ingestion-script: læser SSH- og Suricata-forsøg, GeoIP-tagger dem
 #     og skriver dem til MariaDB ---
 install -d -m 755 /opt/geoip-ingest
 cat > /opt/geoip-ingest/ingest.py <<'PY'
 #!/usr/bin/env python3
-# Tagger SSH- og Suricata-adgangsforsoeg med geolokation og gemmer dem i MariaDB
+# Tagger SSH- og Suricata-adgangsforsøg med geolokation og gemmer dem i MariaDB
 import json, os, re, subprocess, threading, time
 from datetime import datetime, timezone
 
@@ -138,7 +138,7 @@ if __name__ == "__main__":
 PY
 chmod 755 /opt/geoip-ingest/ingest.py
 
-# Password gemmes kun laesbar for root (samme moenster som Discord-webhooken)
+# Password gemmes kun læsbar for root (samme mønster som Discord-webhooken)
 (umask 077; printf 'GEOIP_DB_PASSWORD=%s\n' '${geoip_db_password}' > /etc/geoip-ingest.env)
 
 cat > /etc/systemd/system/geoip-ingest.service <<'UNIT'
@@ -160,8 +160,8 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now geoip-ingest
 
-# --- Grafana: tilfoej MariaDB som datasource, saa Geomap-panelet kan bruges.
-#     Fast 'uid' (mariadb-ds), saa vores eget dashboard altid kan finde den ---
+# --- Grafana: tilføj MariaDB som datasource, så Geomap-panelet kan bruges.
+#     Fast 'uid' (mariadb-ds), så vores eget dashboard altid kan finde den ---
 mkdir -p /etc/grafana/provisioning/datasources
 cat > /etc/grafana/provisioning/datasources/mariadb.yaml <<EOF
 apiVersion: 1
@@ -179,7 +179,7 @@ datasources:
       maxOpenConns: 5
 EOF
 
-# --- Vores eget Geomap-dashboard (kraever ikke internet, forbliver ens hver gang) ---
+# --- Vores eget Geomap-dashboard (kræver ikke internet, forbliver ens hver gang) ---
 mkdir -p /var/lib/grafana/dashboards
 cat > /var/lib/grafana/dashboards/access-geomap.json <<'JSONEOF'
 ${geomap_dashboard_json}

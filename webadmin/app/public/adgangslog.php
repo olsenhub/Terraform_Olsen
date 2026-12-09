@@ -34,7 +34,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="adgangslog_' . $f['from'] . '_' . $f['to'] . '.csv"');
     $out = fopen('php://output', 'w');
-    fwrite($out, "\xEF\xBB\xBF");   // BOM, saa Excel laeser ae/oe/aa rigtigt
+    fwrite($out, "\xEF\xBB\xBF");   // BOM, så Excel læser æ/ø/å rigtigt
     fputcsv($out, ['tid', 'doer', 'bruger', 'kort_uid', 'metode', 'resultat', 'aarsag', 'support', 'note', 'svartid_ms'], ';');
     $st = q($select, $args);
     while ($r = $st->fetch()) {

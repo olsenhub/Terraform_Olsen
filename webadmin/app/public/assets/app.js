@@ -1,4 +1,4 @@
-// LockdIn admin-panel. Indlaeses i <head>, saa temaet er sat foer siden tegnes.
+// LockdIn admin-panel. Indlæses i <head>, så temaet er sat før siden tegnes.
 // Ingen inline-scripts: Content-Security-Policy tillader kun filer herfra.
 (function () {
   var KEY = 'lockdin-theme';
@@ -9,7 +9,7 @@
   } catch (e) { /* privat vindue o.l. - lyst tema */ }
 
   document.addEventListener('click', function (ev) {
-    // Lyst/moerkt tema
+    // Lyst/mørkt tema
     var toggle = ev.target.closest('[data-toggle-theme]');
     if (toggle) {
       ev.preventDefault();
@@ -18,14 +18,14 @@
       try { localStorage.setItem(KEY, next); } catch (e) {}
       return;
     }
-    // Bekraeftelse paa farlige knapper: <button data-confirm="...">
+    // Bekræftelse på farlige knapper: <button data-confirm="...">
     var btn = ev.target.closest('[data-confirm]');
     if (btn && !window.confirm(btn.getAttribute('data-confirm'))) {
       ev.preventDefault();
     }
   });
 
-  // Profil: vis hvilke doere den valgte rolle giver adgang til
+  // Profil: vis hvilke døre den valgte rolle giver adgang til
   document.addEventListener('change', function (ev) {
     if (!ev.target.matches('[data-role-doors]')) return;
     var opt = ev.target.selectedOptions[0];
@@ -33,8 +33,8 @@
     if (help) help.textContent = opt && opt.dataset.doors ? 'Adgang: ' + opt.dataset.doors : '';
   });
 
-  // Supportsiden: kamerabillede fra doeren. Uden JS virker knappen stadig
-  // (almindelig POST til snapshot.php); med JS hentes billedet uden genindlaesning.
+  // Supportsiden: kamerabillede fra døren. Uden JS virker knappen stadig
+  // (almindelig POST til snapshot.php); med JS hentes billedet uden genindlæsning.
   document.addEventListener('DOMContentLoaded', function () {
     var cam = document.querySelector('[data-snapshot]');
     var form = document.querySelector('[data-snapshot-form]');
@@ -46,7 +46,7 @@
     var live = form.querySelector('[data-snapshot-live]');
     var LIVE_MS = 2 * 60 * 1000, WAIT_MS = 12000;
     var busy = false, liveUntil = 0, liveErrors = 0;
-    live.checked = false;   // browseren husker fluebenet ved genindlaesning - Live koerer ikke dér
+    live.checked = false;   // browseren husker fluebenet ved genindlæsning - Live kører ikke dér
     var json = { headers: { Accept: 'application/json' }, credentials: 'same-origin' };
 
     function say(text) {
@@ -63,13 +63,13 @@
       btn.disabled = false;
       if (error) {
         say(error);
-        // Live taaler enkelte fejl (fx "kameraet er optaget" under et kortforsoeg)
+        // Live tåler enkelte fejl (fx "kameraet er optaget" under et kortforsøg)
         if (!live.checked || ++liveErrors >= 3) { setLive(false); return; }
       } else {
         liveErrors = 0;
       }
       if (!live.checked) return;
-      if (Date.now() < liveUntil) setTimeout(take, 1000);   // doeren tager hoejst 1 pr. sek.
+      if (Date.now() < liveUntil) setTimeout(take, 1000);   // døren tager højst 1 pr. sek.
       else { setLive(false); say('Live stoppet efter 2 min.'); }
     }
     function poll(id, deadline) {
@@ -80,7 +80,7 @@
             img.src = next.src;
             img.hidden = false;
             time.textContent = d.taken_at || '';
-            // Blink klokkeslaettet, saa et nyt billede kan ses, selv om motivet er ens
+            // Blink klokkeslættet, så et nyt billede kan ses, selv om motivet er ens
             time.classList.remove('li-cam-flash');
             void time.offsetWidth;
             time.classList.add('li-cam-flash');
@@ -111,14 +111,14 @@
       setLive(live.checked);
       if (live.checked) { liveUntil = Date.now() + LIVE_MS; liveErrors = 0; take(); }
     });
-    if (cam.dataset.pending) {   // efter POST uden JS-fetch (fx genindlaest side)
+    if (cam.dataset.pending) {   // efter POST uden JS-fetch (fx genindlæst side)
       busy = true;
       btn.disabled = true;
       poll(cam.dataset.pending, Date.now() + WAIT_MS);
     }
   });
 
-  // Ansigtsbilleder: mindst/hoejst N filer (serveren tjekker det ogsaa)
+  // Ansigtsbilleder: mindst/højst N filer (serveren tjekker det også)
   document.addEventListener('change', function (ev) {
     var input = ev.target;
     if (!input.matches('[data-min-files]')) return;

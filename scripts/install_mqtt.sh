@@ -1,11 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-# Dette script koeres automatisk af cloud-init efter monitoring-installationen.
-# Installerer Mosquitto (MQTT-broker) med TLS paa 8883 (selvsigneret egen CA),
-# brugernavn/password + ACL, samt en lille Prometheus-exporter der goer
-# brokerens $SYS-metrics tilgaengelige for Grafana.
-# Log kan ses paa VM'en med: sudo cat /var/log/mqtt-install.log
+# Dette script køres automatisk af cloud-init efter monitoring-installationen.
+# Installerer Mosquitto (MQTT-broker) med TLS på 8883 (selvsigneret egen CA),
+# brugernavn/password + ACL, samt en lille Prometheus-exporter der gør
+# brokerens $SYS-metrics tilgængelige for Grafana.
+# Log kan ses på VM'en med: sudo cat /var/log/mqtt-install.log
 
 exec > >(tee /var/log/mqtt-install.log) 2>&1
 echo "=== Starter MQTT-installation: $(date) ==="
@@ -22,7 +22,7 @@ apt-get install -y mosquitto mosquitto-clients openssl \
   python3-paho-mqtt python3-prometheus-client
 
 # --- PKI: egen CA + servercertifikat. SAN indeholder public IP (og Azure
-#     DNS-navnet, hvis dns_label er sat), saa devicen kan verificere brokeren ---
+#     DNS-navnet, hvis dns_label er sat), så devicen kan verificere brokeren ---
 CERT_DIR=/etc/mosquitto/certs
 install -d -m 750 -o root -g mosquitto "$CERT_DIR"
 cd "$CERT_DIR"
@@ -57,7 +57,7 @@ chmod 640 server.key
 chown root:root ca.key
 chmod 600 ca.key
 
-# CA-certifikatet goeres let at hente med scp (skal ligge paa devicen)
+# CA-certifikatet gøres let at hente med scp (skal ligge på devicen)
 install -m 644 -o "$ADMIN_USER" -g "$ADMIN_USER" ca.crt "/home/$ADMIN_USER/mqtt-ca.crt"
 
 # --- Brugere: device-brugeren + en intern bruger til metrics-exporteren ---
@@ -70,7 +70,7 @@ chmod 640 /etc/mosquitto/passwd
 mosquitto_passwd -b /etc/mosquitto/passwd "$MQTT_USER" "$MQTT_PASS"
 mosquitto_passwd -b /etc/mosquitto/passwd mqtt_exporter "$EXPORTER_PASS"
 
-# --- ACL: devicen maa kun bruge iot/#, exporteren kun laese $SYS/# ---
+# --- ACL: devicen må kun bruge iot/#, exporteren kun læse $SYS/# ---
 cat > /etc/mosquitto/acl <<EOF
 user $MQTT_USER
 topic readwrite iot/#
@@ -81,21 +81,21 @@ EOF
 chown root:mosquitto /etc/mosquitto/acl
 chmod 640 /etc/mosquitto/acl
 
-# --- Mosquitto: TLS udadtil, klartekst kun lokalt paa VM'en ---
+# --- Mosquitto: TLS udadtil, klartekst kun lokalt på VM'en ---
 cat > /etc/mosquitto/conf.d/iot.conf <<EOF
 allow_anonymous false
 password_file /etc/mosquitto/passwd
 acl_file /etc/mosquitto/acl
 sys_interval 10
 
-# Offentlig listener - kun TLS (NSG aabner kun 8883)
+# Offentlig listener - kun TLS (NSG åbner kun 8883)
 listener 8883
 cafile $CERT_DIR/ca.crt
 certfile $CERT_DIR/server.crt
 keyfile $CERT_DIR/server.key
 tls_version tlsv1.2
 
-# Lokal listener til test paa VM'en og metrics-exporteren
+# Lokal listener til test på VM'en og metrics-exporteren
 listener 1883 127.0.0.1
 EOF
 
@@ -106,14 +106,14 @@ systemctl restart mosquitto
 install -d -m 755 /opt/mqtt-exporter
 cat > /opt/mqtt-exporter/exporter.py <<'PY'
 #!/usr/bin/env python3
-# Eksponerer Mosquitto's $SYS-metrics som Prometheus-metrics paa 127.0.0.1:9344
+# Eksponerer Mosquitto's $SYS-metrics som Prometheus-metrics på 127.0.0.1:9344
 import os
 import paho.mqtt.client as mqtt
 from prometheus_client import Gauge, start_http_server
 
 PASSWORD = os.environ["MQTT_PASSWORD"]
 
-# Broker-taellere er kumulative; brug rate() i Grafana
+# Broker-tællere er kumulative; brug rate() i Grafana
 METRICS = {
     "$SYS/broker/clients/connected": Gauge("mqtt_clients_connected", "Forbundne klienter"),
     "$SYS/broker/clients/total": Gauge("mqtt_clients_total", "Klienter i alt (inkl. afbrudte)"),
@@ -184,7 +184,7 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now mqtt-exporter
 
-# --- Grafana: dashboard for brokeren (datasource 'prometheus-ds' saettes i
+# --- Grafana: dashboard for brokeren (datasource 'prometheus-ds' sættes i
 #     install_monitoring.sh) ---
 mkdir -p /var/lib/grafana/dashboards
 cat > /var/lib/grafana/dashboards/mqtt-broker.json <<'JSONEOF'

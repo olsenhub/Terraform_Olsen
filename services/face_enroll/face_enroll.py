@@ -3,16 +3,16 @@
 LockdIn face-enroll-worker
 
 Laver ansigtsbilleder, som admin-panelet har uploadet, om til embeddings.
-Koerer som systemd-servicen `lockdin-face-enroll` paa VM'en.
+Kører som systemd-servicen `lockdin-face-enroll` på VM'en.
 
   admin-panel --(fil + face_images 'pending')--> worker --> user_faces
                                                          +-> billedet slettes
 
-Samme model og kode som adgangs-servicen (encode_faces, face_recognition / dlib), saa
-en upload og et billede fra doerens kamera giver sammenlignelige embeddings
+Samme model og kode som adgangs-servicen (encode_faces, face_recognition / dlib), så
+en upload og et billede fra dørens kamera giver sammenlignelige embeddings
 (afstand <= FACE_THRESHOLD).
 
-Et billede skal indeholde praecis et ansigt - ved flere ved vi ikke, hvem
+Et billede skal indeholde præcis et ansigt - ved flere ved vi ikke, hvem
 der er brugeren, og billedet afvises (multiple_faces).
 """
 
@@ -35,7 +35,7 @@ ERROR = "error"
 
 def encode_image(path):
     """Returnerer listen af embeddings (en pr. ansigt) i billedet. Samme
-    funktion som adgangs-servicen bruger paa billeder fra doerene."""
+    funktion som adgangs-servicen bruger på billeder fra dørene."""
     with open(path, "rb") as f:
         return encode_faces(f.read())
 
@@ -56,7 +56,7 @@ class FaceRepository(Repository):
             " WHERE status = 'pending' ORDER BY id LIMIT %s", (limit,))
 
     def finish_image(self, image_id, user_id, status, embedding):
-        # Embedding og status i samme transaktion, saa et billede aldrig
+        # Embedding og status i samme transaktion, så et billede aldrig
         # giver to embeddings, hvis workeren genstarter midt i
         with self._lock:
             conn = self._db()
@@ -108,7 +108,7 @@ class FaceEnrollWorker:
         while not self._stop.is_set():
             try:
                 if self.run_once():
-                    continue        # flere i koeen - ingen pause
+                    continue        # flere i køen - ingen pause
             except Exception:
                 log.exception("Fejl i face-enroll-loop")
             self._stop.wait(self.interval)

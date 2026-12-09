@@ -1,12 +1,12 @@
 <?php
 // ---------------------------------------------------------------------------
-// Kamerabillede fra en doer til supportsiden.
+// Kamerabillede fra en dør til supportsiden.
 //
 //   POST door_id         bestil et billede (door_commands, action 'snapshot')
 //   GET  ?id=N           status som JSON: pending | ok | error
 //   GET  ?id=N&raw=1     selve JPEG'et
 //
-// Panelet skriver kun i DB: lockdin-access sender kommandoen til doeren og
+// Panelet skriver kun i DB: lockdin-access sender kommandoen til døren og
 // gemmer svaret i door_snapshots (slettes efter 10 min). Billedet serveres
 // herfra og ikke som data:-URL, fordi CSP'en kun tillader img-src 'self'.
 // ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($wantsJson) json_out(['status' => 'error', 'message' => 'Ukendt dør.'], 400);
         redirect('support.php');
     }
-    // Hoejst eet ubehandlet billede pr. doer: flere klik/faner hober sig ikke op
+    // Højst eet ubehandlet billede pr. dør: flere klik/faner hober sig ikke op
     $id = q("SELECT id FROM door_commands WHERE door_id = ? AND action = 'snapshot'
              AND processed_at IS NULL ORDER BY id LIMIT 1", [$doorId])->fetchColumn();
     if ($id === false) {

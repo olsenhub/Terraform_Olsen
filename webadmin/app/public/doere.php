@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'save_matrix') {
-        // Hele rolle/doer-matrixen gemmes paa en gang i en transaktion
+        // Hele rolle/doer-matrixen gemmes på en gang i en transaktion
         $pdo = db();
         $pdo->beginTransaction();
         $pdo->exec('DELETE FROM role_door_access');
@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'device_id' => strtolower(trim((string) ($_POST['device_id'] ?? ''))),
         ];
         if ($new['name'] === '' || mb_strlen($new['name']) > 100) $errors['name'] = 'Navn skal udfyldes.';
-        // device_id indgaar i MQTT-emnet, saa ingen / + # eller mellemrum
+        // device_id indgår i MQTT-emnet, så ingen / + # eller mellemrum
         if (!preg_match('/^[a-z0-9][a-z0-9-]{2,63}$/', $new['device_id'])) $errors['device_id'] = 'Kun a-z, 0-9 og -, fx door-serverrum.';
         if (!$errors) {
             try {

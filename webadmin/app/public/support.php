@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($guestRole === false) $errors['name'] = 'Rollen "Gæst" findes ikke i databasen.';
         if (!$errors) {
             try {
-                // Gaester har intet ansigt tilmeldt -> kort + PIN
+                // Gæster har intet ansigt tilmeldt -> kort + PIN
                 q('INSERT INTO users (name, role_id, card_uid, pin_hash, is_temporary, valid_from, valid_until, face_opt_out)
                    VALUES (?, ?, ?, ?, TRUE, NOW(), NOW() + INTERVAL ? HOUR, TRUE)',
                   [$temp['name'], $guestRole, $temp['card_uid'], password_hash($pin, PASSWORD_BCRYPT), (int) $temp['hours']]);
@@ -63,7 +63,7 @@ $recent = q("SELECT l.*, d.name AS door, u.name AS user_name FROM access_log l
              WHERE l.method = 'support' ORDER BY l.id DESC LIMIT 8")->fetchAll();
 $selected = null;
 foreach ($doors as $d) if ((int) $d['id'] === $open['door_id']) $selected = $d;
-// Seneste kamerabillede fra doeren (servicen sletter dem efter 10 min)
+// Seneste kamerabillede fra døren (servicen sletter dem efter 10 min)
 $lastSnap = $selected ? q('SELECT command_id, COALESCE(taken_at, received_at) AS ts FROM door_snapshots
                            WHERE door_id = ? AND image IS NOT NULL ORDER BY id DESC LIMIT 1',
                           [$selected['id']])->fetch() : false;
