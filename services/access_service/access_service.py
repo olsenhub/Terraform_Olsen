@@ -27,8 +27,8 @@ Response (JSON):
   {"request_id": "abc", "granted": true, "reason": null,
    "user": "Mette Hansen", "open_seconds": 5}
 
-Ansigtsgenkendelsen sker HER paa serveren, ikke paa doeren: en Pi Zero er for
-svag til dlib, og en doer skal ikke kunne sende en faerdig embedding (en
+Ansigtsgenkendelsen sker HER paa serveren, ikke paa doeren: doerene kan vaere
+billige enheder, og en doer skal ikke kunne sende en faerdig embedding (en
 kompromitteret doer kunne ellers genbruge en stjaalet embedding). Pi'en sender
 kun billedet; servicen finder ansigtet (face_recognition / dlib), laver
 embeddingen og sammenligner med brugerens tilmeldte ansigter.

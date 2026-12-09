@@ -63,7 +63,7 @@ resource "azurerm_public_ip" "pip" {
 }
 
 # ---------------------------------------------------------------------------
-# Network Security Group - åbner kun de porte LAMP-stacken skal bruges til
+# Network Security Group - åbner kun de porte, systemet bruger
 # ---------------------------------------------------------------------------
 resource "azurerm_network_security_group" "nsg" {
   name                = "${var.prefix}-nsg"
@@ -303,6 +303,6 @@ resource "azurerm_linux_virtual_machine" "vm" {
     sku       = "22_04-lts-gen2"
     version   = "latest"
   }
-  # Kører LAMP + Suricata automatisk ved første boot via cloud-init
+  # Installationsscripts (LAMP, Suricata, overvågning, GeoIP, MQTT) køres ved første boot via cloud-init
   custom_data = data.cloudinit_config.init.rendered
 }

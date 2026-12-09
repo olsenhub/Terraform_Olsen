@@ -55,7 +55,7 @@ locals {
     ) ENGINE=InnoDB;
 
     -- Brugere. card_uid er NULL indtil et kort er udstedt. pin_hash er en
-    -- bcrypt/argon2-hash - PIN gemmes ALDRIG i klartekst.
+    -- bcrypt-hash - PIN gemmes ALDRIG i klartekst.
     -- Midlertidige kort (gaester/glemt kort): is_temporary + valid_until.
     -- Fratraadt medarbejder: is_active = FALSE (bevarer loggen).
     CREATE TABLE IF NOT EXISTS users (
@@ -78,8 +78,8 @@ locals {
         REFERENCES roles(id) ON DELETE RESTRICT
     ) ENGINE=InnoDB;
 
-    -- Ansigtsdata. Gem helst kun embeddingen (fx 128 floats fra
-    -- face_recognition) frem for selve billedet - mindre data og bedre GDPR.
+    -- Ansigtsdata: kun embeddingen (128 floats fra face_recognition) gemmes,
+    -- ikke selve billedet - mindre data og bedre GDPR.
     CREATE TABLE IF NOT EXISTS user_faces (
       id          INT          NOT NULL AUTO_INCREMENT,
       user_id     INT          NOT NULL,
@@ -133,8 +133,8 @@ locals {
     -- Kommandoer fra admin-siden til en doer. Servicen poller raekker med
     -- processed_at IS NULL og sender dem til doeren over MQTT (.../command).
     --   open:        fjernaabning fra support (logges i access_log som 'support')
-    --   enroll_face: doerens kamera tager ansigt til user_id og sender
-    --                embeddingen tilbage (.../enroll)
+    --   enroll_face: udgaaet (ansigter tilmeldes kun i panelet). Bliver i
+    --                ENUM'en, saa gamle raekker stadig er gyldige
     --   snapshot:    support beder om et kamerabillede (svar i door_snapshots)
     CREATE TABLE IF NOT EXISTS door_commands (
       id            INT          NOT NULL AUTO_INCREMENT,

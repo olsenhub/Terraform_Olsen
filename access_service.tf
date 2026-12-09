@@ -3,7 +3,7 @@
 #
 # Lytter paa MQTT efter adgangsanmodninger fra doer-enhederne, slaar op i
 # adgangskontrol-databasen, logger forsoeget og svarer aabn/afvis.
-# Ansigtsgenkendelsen sker her: Pi Zero'en sender kun kamerabilledet, og
+# Ansigtsgenkendelsen sker her: Pi'en sender kun kamerabilledet, og
 # servicen laver embeddingen med face_recognition (dlib).
 #
 # dlib installeres som faerdigbygget wheel (dlib-bin) i et venv, saa VM'en

@@ -3,7 +3,7 @@
 #
 # Admin-panelet gemmer uploadede ansigtsbilleder (min. 5) i
 # /var/lib/lockdin-faces og en 'pending'-raekke i face_images. Workeren finder
-# ansigtet med face_recognition (dlib - samme model som doer-enhederne),
+# ansigtet med face_recognition (dlib - samme model som adgangs-servicen),
 # gemmer embeddingen i user_faces og sletter billedet.
 # Koden ligger i services/face_enroll/. Den genbruger encode_faces fra
 # access_service.py og venv'et med dlib, som access_service.tf installerer.

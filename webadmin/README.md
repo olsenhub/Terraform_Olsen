@@ -1,8 +1,8 @@
 # LockdIn admin-panel
 
 Web-panelet, hvor kundens IT-team administrerer adgangskontrollen. Det er
-skrevet i PHP uden framework, med design fra LockdIn-design-systemet
- og rulles ud af
+skrevet i PHP uden framework, med vores eget LockdIn-design (`assets/lockdin.css`),
+og rulles ud af
 [`webadmin.tf`](../webadmin.tf).
 
 | Mappe | Indhold |

@@ -15,6 +15,4 @@ at administrere profiler, døre og adgangslog. Åbn `index.html` i en browser.
 `lockdin.css` indeholder design-tokens (farver, afstande, lyst/mørkt tema) og alle
 komponenter (`.li-`-klasser). Den er tænkt som stylesheet til den rigtige PHP-side.
 
-
-
 Data og navne er opdigtede eksempler.
